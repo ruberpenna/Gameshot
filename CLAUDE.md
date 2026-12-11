@@ -1,0 +1,118 @@
+# GameShot
+
+콘솔 게임 쇼핑몰 연습 프로젝트. 2018년 Classic ASP 목업(`G:\iis_gameshot\gameshot`, DB 로직 없음)을
+ASP.NET Core로 새로 만들었다. 운영: https://gameshot.pennatic.info
+
+모든 설명·커밋 메시지·코드 주석·화면 문구는 한국어로 쓴다.
+
+## 스택
+
+- .NET 10 (SDK `C:\Program Files\dotnet`), ASP.NET Core MVC + Razor Pages(회원 화면)
+- EF Core 10 + SQL Server 2019 Express (192.168.0.27, `UseCompatibilityLevel(150)`)
+- ASP.NET Core Identity (직접 만든 한국어 페이지, Admin 역할), MailKit(네이버 SMTP)
+- Bootstrap 5 + 바닐라 JS, Pretendard·Bootstrap Icons(CDN)
+- xUnit (서비스 단위 테스트 + `WebApplicationFactory` 통합 테스트, DB는 SQLite 메모리)
+
+## 구조
+
+```
+src/GameShot.Web/
+  Controllers/        쇼핑몰 (Products, Cart, Checkout, Orders, My, Wishlist, Home)
+  Areas/Admin/        관리자 (대시보드·주문·상품·쿠폰·회원·리뷰), Admin 역할만
+  Areas/Identity/     로그인·가입·비밀번호 찾기·내 정보 (기본 Identity UI를 덮어씀)
+  Services/           업무 로직 (Catalog, Cart, Order, Benefit, Review, Wishlist, Mail/…, Identity/…)
+  Models/             엔티티 (Catalog, Shopping, Ordering, Benefits, Community, Mail)
+  Data/               ApplicationDbContext, Migrations, CatalogSeeder(개발용 샘플), AdminBootstrap
+tests/GameShot.Tests/ 서비스 테스트, Web/ 통합 테스트, TestServices(서비스 조립)·TestClock(시간 이동)
+tools/                DB 준비 스크립트 (setup-db.ps1은 DB 서버에서, import-connection.ps1은 개발 PC에서)
+deploy/               운영 배포 스크립트와 README
+```
+
+컨트롤러는 얇게, 규칙은 Services에 둔다. 금액 계산은 `PriceCalculator` 한 곳에서만 한다.
+
+## 명령
+
+```bash
+dotnet build
+dotnet test                                                   # 122개, 실제 DB를 건드리지 않음
+dotnet run --project src/GameShot.Web --launch-profile http   # http://localhost:5120
+dotnet ef migrations add 이름 --project src/GameShot.Web --output-dir Data/Migrations
+dotnet ef database update --project src/GameShot.Web
+```
+
+개발 환경은 시작할 때 플랫폼·장르·샘플 상품을 넣는다(`CatalogSeeder`).
+
+## 설정과 비밀값
+
+- 개발: user-secrets (`ConnectionStrings:DefaultConnection`, `Mail:*`, `Admin:Emails:0`). git에 넣지 않는다.
+- 운영: `G:\gameshot_app\data\config.json` (서비스 환경 변수 `GAMESHOT_CONFIG`로 읽음).
+- `appsettings.json`의 `Shop`: 결제 기한 30분, 비회원 장바구니 보관 30일, 포인트 적립 1%, 정리 주기 1분.
+- 관리자 역할은 `Admin:Emails`에 적힌 회원에게 앱 시작 때 부여된다. 지금 관리자는 mr_kururu@naver.com.
+- `.local/`은 git 제외 메모 폴더. 비밀번호를 채팅에 쓰지 말고 이런 파일을 가리킨다.
+
+## 운영 구성
+
+```
+Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.24) :9876 → Windows 서비스 gameshot(NSSM)
+```
+
+- 앱 `G:\gameshot_app\app`, 데이터 `G:\gameshot_app\data` (config.json, keys, uploads, mail, logs)
+- 업데이트: `git pull` 후 **관리자 PowerShell**에서 `deploy\update.ps1` (테스트→발행→재시작→/healthz 확인)
+- 서비스 등록·방화벽·재시작은 관리자 권한이 필요하다. Claude 세션에는 관리자 권한이 없으니 사용자에게 명령을 안내한다.
+- 운영과 개발이 **같은 GameShot DB**를 쓴다. 운영 DB 마이그레이션은 앱 시작 때 자동(`Database:MigrateOnStartup`).
+- 자세한 내용은 `deploy/README.md`.
+
+## 작업할 때 주의 (실제로 겪은 것)
+
+- **운영 프로세스를 죽이지 말 것**: 운영 서비스도 `GameShot.Web.exe`다. 개발 서버를 끌 때는 이름으로 일괄 종료하지 말고
+  실행 경로가 `G:\gameshot\src\`인 프로세스만 끈다.
+- **브라우저 확인용 개발 서버는 메일 끄고**: user-secrets에 실제 SMTP가 있어서 그대로 띄우면 진짜 메일이 나간다.
+  `Mail__SmtpHost=""` 환경 변수를 주고 띄운다(메일은 `App_Data/mail`에 .eml로 남음).
+- **Razor에서 한글 바로 앞 식**: `@v.Stock개`는 한글까지 식별자로 읽혀 빌드가 깨진다. `@(v.Stock)개`처럼 괄호로 감싼다.
+  반복 변수 이름을 `page`로 쓰면 `@page` 지시문으로 읽힌다.
+- **SQLite 테스트와 쿼리 모양**: SQLite는 `APPLY`가 없어서 "하위 컬렉션에서 FirstOrDefault로 여러 열 고르기" 같은
+  프로젝션은 테스트에서 실패한다. 스칼라 서브쿼리로 쓰거나 2단계로 조회한다.
+- **ExecuteUpdate/ExecuteDelete와 변경 추적**: 같은 DbContext에 추적 중인 객체가 낡는다. 재고처럼 일괄 수정되는 값은
+  `AsNoTracking`으로 읽고, 추적 중인 컬렉션을 지울 때는 `RemoveRange`를 쓴다.
+- **동시성**: 재고·쿠폰·포인트·주문 상태는 "조건부 UPDATE(affected == 1 확인)"로 바꾼다. 새 기능도 같은 방식을 쓴다.
+- **시간**: 저장은 UTC, 화면·날짜 판단은 `KoreanTime`(Asia/Seoul). 테스트는 `TestClock`으로 시간을 움직인다.
+- **PowerShell 스크립트**: 대상은 Windows PowerShell 5.1이다. `??` 같은 7.x 문법을 쓰지 말고,
+  한글이 들어간 .ps1은 UTF-8 **BOM**으로 저장한다.
+- **메일 본문 인코딩**: 사용자 입력은 `HtmlEncoder.Create(UnicodeRanges.All)`로 인코딩한다(한글은 그대로).
+- **Identity 기본 페이지**: 직접 만들지 않은 페이지는 `UnsupportedIdentityPages`에서 404로 막는다.
+  기본 "개인정보 삭제"는 주문 FK 때문에 오류가 나므로 막힌 상태를 유지한다.
+
+## 진행 상황 (2026-10-15 기준)
+
+| 기능 | 상태 |
+|---|---|
+| 상품 카탈로그 (플랫폼·장르·SKU, 검색·정렬·필터, 예약판매·할인 필터) | 완료 |
+| 장바구니 (비회원 쿠키 → 로그인 시 병합, 재고·최대 10개 검증, 배송비) | 완료 |
+| 주문 (주문서 제출 시 재고 확보, **가상 결제** 성공/실패, 취소, 30분 결제 기한 자동 만료) | 완료 |
+| 관리자 (대시보드, 주문 처리·송장, 상품·SKU·이미지, 쿠폰, 회원 포인트, 리뷰 숨김) | 완료 |
+| 쿠폰·포인트 (정액/정률, 쿠폰함, 배송 완료 1% 적립, 취소 시 반환) | 완료 |
+| 회원 화면 한국어화 (닉네임, 비밀번호 규칙, 5회 실패 잠금) | 완료 |
+| 이메일 (아웃박스+재시도, 비밀번호 찾기, 가입 인증, 주문 메일) | 완료 |
+| 찜·리뷰 (배송 완료 구매자만 리뷰, 별점 분포) | 완료 |
+| 배포 (Windows 서비스 :9876, 도메인 연결) | 완료 |
+| UI 개편 (모던 게임 스토어 디자인, 모바일 대응) | 완료, 운영 반영됨 |
+
+결제는 실제 PG를 붙이지 않고 가상 결제로 둔다(사용자 결정).
+
+## 남은 작업
+
+우선순위 순.
+
+1. **자동 백업**: DB와 `G:\gameshot_app\data`(키·업로드·설정). Penna의 `deploy\backup.ps1`·작업 스케줄러 방식을 참고.
+2. **운영·개발 DB 분리**: 지금은 같은 DB라 개발 중 테스트 데이터가 운영에 보인다. DB 서버에서 `GameShot_Prod`와
+   전용 계정을 만들어야 한다(`gameshot_app`은 DB 생성 권한 없음, DB 서버 작업은 사용자가 직접).
+3. **테스트 데이터 정리**: 로컬·운영 공용 DB에 테스트 계정(`cart-test-*`, `admin-test-*`@example.test),
+   테스트 상품 "테스트 신작", 취소된 테스트 주문, 쿠폰 `WELCOME10`, 리뷰 1개가 남아 있다.
+4. **관리자 임시 비밀번호 정리**: mr_kururu@naver.com 로그인 후 비밀번호 변경, `.local/dev-admin.txt` 삭제.
+5. **상품 상세 이미지 여러 장 관리** (지금 관리자는 대표 이미지만 올림).
+6. **공지사항·Q&A 게시판** (예전 ASP 메뉴에 있던 것).
+7. **회원 탈퇴** (주문 기록 보존을 위해 익명화 방식으로).
+8. **이메일 변경** (인증 메일을 거쳐서).
+9. **SQL Server로 도는 통합 테스트**: 동시 주문처럼 SQLite로는 검증 못 하는 부분.
+10. **관리자 화면 디자인**을 쇼핑몰 새 디자인에 맞추기.
+11. **Data Protection 키 암호화** (지금은 `data\keys`에 평문 XML, 폴더 권한으로만 보호).
