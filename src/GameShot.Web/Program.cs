@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -79,6 +79,9 @@ builder.Services.Configure<WebEncoderOptions>(o => o.TextEncoderSettings = new T
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.Configure<ShopOptions>(builder.Configuration.GetSection(ShopOptions.Section));
+// 시작 작업(마이그레이션·관리자 역할·샘플 데이터)은 DB가 안 돼도 앱을 죽이지 않고 재시도한다
+builder.Services.AddSingleton<StartupState>();
+builder.Services.AddHostedService<StartupTasks>();
 builder.Services.AddHostedService<MaintenanceWorker>();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddHttpContextAccessor();
@@ -103,7 +106,9 @@ builder.Services.AddScoped<AdminDashboardService>();
 builder.Services.AddSingleton<IImageStorage, LocalImageStorage>();
 
 // 배포 스크립트·모니터링용 상태 확인 (DB 연결 포함)
-builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("database");
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<ApplicationDbContext>("database")
+    .AddCheck<StartupHealthCheck>("startup");
 
 // 관리자 화면 업로드 한도 (이미지 5MB + 여유)
 builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = 6 * 1024 * 1024);
@@ -114,25 +119,11 @@ CultureInfo.DefaultThreadCurrentUICulture = korean;
 
 var app = builder.Build();
 
-using (var scope = app.Services.CreateScope())
-{
-    // 운영에서는 시작할 때 밀린 마이그레이션을 적용한다 (개발은 dotnet ef database update로 직접)
-    if (app.Configuration.GetValue("Database:MigrateOnStartup", false))
-    {
-        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
-    }
-    await AdminBootstrap.RunAsync(scope.ServiceProvider, app.Configuration, app.Logger);
-}
-
 app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
 {
     app.UseMigrationsEndPoint();
-
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    await CatalogSeeder.SeedAsync(db);
 }
 else
 {
