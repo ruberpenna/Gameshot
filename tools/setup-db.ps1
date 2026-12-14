@@ -89,12 +89,21 @@ if ((Invoke-Sql "SELECT COUNT(*) FROM sys.databases WHERE name = N'$Database'") 
 }
 
 # 2) 로그인 (있으면 비밀번호만 교체)
+# 앱 전용 계정은 무작위 24자 비밀번호라 Windows 비밀번호 정책(잠금)을 쓰지 않는다.
+# 정책을 켜 두면, 앱이 옛 비밀번호로 재시도하는 사이 계정이 잠겨 새 비밀번호로도 로그인이 안 된다.
 if ((Invoke-Sql "SELECT COUNT(*) FROM sys.server_principals WHERE name = N'$AppLogin'") -eq 0) {
-    Invoke-Sql "CREATE LOGIN [$AppLogin] WITH PASSWORD = N'$appPassword', CHECK_POLICY = ON, DEFAULT_DATABASE = [$Database]" | Out-Null
+    Invoke-Sql "CREATE LOGIN [$AppLogin] WITH PASSWORD = N'$appPassword', CHECK_POLICY = OFF, DEFAULT_DATABASE = [$Database]" | Out-Null
     Write-Host "로그인 [$AppLogin] 생성" -ForegroundColor Green
 } else {
+    $wasLocked = Invoke-Sql "SELECT CAST(LOGINPROPERTY(N'$AppLogin', 'IsLocked') AS int)"
+    # 정책을 끄면 잠금이 풀리고 틀린 횟수도 초기화된다
+    Invoke-Sql "ALTER LOGIN [$AppLogin] WITH CHECK_POLICY = OFF" | Out-Null
     Invoke-Sql "ALTER LOGIN [$AppLogin] WITH PASSWORD = N'$appPassword'" | Out-Null
-    Write-Host "로그인 [$AppLogin] 이미 있음 (비밀번호 교체)"
+    Invoke-Sql "ALTER LOGIN [$AppLogin] ENABLE" | Out-Null
+    Write-Host "로그인 [$AppLogin] 이미 있음 (비밀번호 교체, 잠금 정책 끔)"
+    if ($wasLocked -eq 1) {
+        Write-Host "  잠겨 있던 로그인을 풀었습니다." -ForegroundColor Yellow
+    }
 }
 
 # 3) DB 사용자 + 권한 (마이그레이션으로 테이블을 만들기 위해 이 DB 안에서만 db_owner)
