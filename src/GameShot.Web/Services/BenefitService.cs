@@ -241,17 +241,15 @@ public class BenefitService(ApplicationDbContext db, TimeProvider clock)
             return BenefitResult.Fail("사유는 100자 이내로 입력하세요.");
         }
 
-        var strategy = db.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
+        return await db.InTransactionAsync(async tx =>
         {
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
             if (!await ChangePointsAsync(userId, amount, PointType.Adjust, reason, null, ct))
             {
                 await tx.RollbackAsync(ct);
                 return BenefitResult.Fail("잔액보다 많이 차감할 수 없습니다.");
             }
-            await tx.CommitAsync(ct);
+            await tx.CommitOnceAsync(ct);
             return BenefitResult.Ok(amount > 0 ? $"{amount:N0}P를 지급했습니다." : $"{-amount:N0}P를 차감했습니다.");
-        });
+        }, ct);
     }
 }

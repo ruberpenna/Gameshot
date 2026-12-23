@@ -100,11 +100,14 @@ public class MailQueue(
 }
 
 /// <summary>주기적으로 아웃박스를 비운다</summary>
-public class MailWorker(IServiceScopeFactory scopes, IOptions<MailOptions> options, TimeProvider clock, ILogger<MailWorker> logger)
+public class MailWorker(IServiceScopeFactory scopes, IOptions<MailOptions> options, TimeProvider clock,
+    StartupState startup, ILogger<MailWorker> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // DB 준비(마이그레이션)가 끝난 뒤부터 돈다
+        await startup.WhenReadyAsync(stoppingToken);
         using var timer = new PeriodicTimer(options.Value.WorkerInterval, clock);
         do
         {
@@ -119,6 +122,10 @@ public class MailWorker(IServiceScopeFactory scopes, IOptions<MailOptions> optio
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
+            }
+            catch (Exception ex) when (DbFailure.IsConnectivity(ex))
+            {
+                logger.LogWarning("DB에 연결할 수 없어 메일 발송을 건너뜁니다: {Reason}", DbFailure.Describe(ex));
             }
             catch (Exception ex)
             {

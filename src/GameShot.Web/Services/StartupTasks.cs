@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Microsoft.Data.SqlClient;
 using GameShot.Web.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -101,11 +102,18 @@ public class StartupHealthCheck(StartupState state) : IHealthCheck
 /// <summary>DB 연결 실패를 알아보고 짧게 설명한다</summary>
 public static class DbFailure
 {
+    /// <summary>
+    /// 심각도 20 이상(연결 끊김) 말고도 DB를 쓸 수 없는 경우: 시간 초과(-2), DB를 열 수 없음(4060),
+    /// 서버 종료 중(6005)·일시 중지(17142), 로그인 실패(18456)·잠김(18486)·비밀번호 만료(18487, 18488).
+    /// 잘못된 SQL이나 제약 조건 위반은 코드 버그라서 넣지 않는다.
+    /// </summary>
+    private static readonly HashSet<int> UnavailableNumbers = [-2, 4060, 6005, 17142, 18456, 18486, 18487, 18488];
+
     public static bool IsConnectivity(Exception ex)
     {
         for (var e = ex; e is not null; e = e.InnerException)
         {
-            if (e is DbException or TimeoutException || e.GetType().Name is "SqlException" or "RetryLimitExceededException")
+            if (e is TimeoutException || e is SqlException sql && (sql.Class >= 20 || UnavailableNumbers.Contains(sql.Number)))
             {
                 return true;
             }

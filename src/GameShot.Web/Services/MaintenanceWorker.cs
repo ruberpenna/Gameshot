@@ -10,10 +10,13 @@ public class MaintenanceWorker(
     IServiceScopeFactory scopes,
     IOptions<ShopOptions> options,
     TimeProvider clock,
+    StartupState startup,
     ILogger<MaintenanceWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // DB 준비(마이그레이션)가 끝난 뒤부터 돈다
+        await startup.WhenReadyAsync(stoppingToken);
         using var timer = new PeriodicTimer(options.Value.MaintenanceInterval, clock);
         do
         {
@@ -46,9 +49,13 @@ public class MaintenanceWorker(
         {
             // 종료 중
         }
+        catch (Exception ex) when (DbFailure.IsConnectivity(ex))
+        {
+            logger.LogWarning("DB에 연결할 수 없어 정리 작업을 건너뜁니다: {Reason}", DbFailure.Describe(ex));
+        }
         catch (Exception ex)
         {
-            // DB가 잠깐 끊겨도 다음 주기에 다시 시도한다
+            // 실패해도 다음 주기에 다시 시도한다
             logger.LogError(ex, "정리 작업이 실패했습니다.");
         }
     }

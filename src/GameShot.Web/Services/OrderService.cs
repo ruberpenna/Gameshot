@@ -170,10 +170,8 @@ public class OrderService(
             return OrderResult.Fail("주문하는 사이 가격이 바뀌었습니다. 금액을 다시 확인해 주세요.");
         }
 
-        var strategy = db.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
+        return await db.InTransactionAsync(async tx =>
         {
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
 
             // 재고 차감: "남은 재고 >= 주문 수량"일 때만 줄여서 동시에 주문해도 음수가 되지 않게 한다.
             // 교착을 피하려고 항상 같은 순서(SKU Id 순)로 잠근다.
@@ -248,9 +246,9 @@ public class OrderService(
             db.CartItems.RemoveRange(orderedItems);
             await db.SaveChangesAsync(ct);
 
-            await tx.CommitAsync(ct);
+            await tx.CommitOnceAsync(ct);
             return OrderResult.Ok("주문서가 접수되었습니다. 결제를 진행해 주세요.", order.OrderNumber);
-        });
+        }, ct);
     }
 
     /// <summary>가상 결제 성공</summary>
@@ -416,10 +414,8 @@ public class OrderService(
     /// <summary>발송 → 배송 완료. 이때 구매 포인트를 적립한다 (배송 완료 뒤에는 취소가 없어 적립을 되돌릴 일이 없다).</summary>
     public async Task<OrderResult> MarkDeliveredAsync(string orderNumber, CancellationToken ct = default)
     {
-        var strategy = db.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
+        return await db.InTransactionAsync(async tx =>
         {
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var now = clock.GetUtcNow().UtcDateTime;
             var updated = await db.Orders
                 .Where(o => o.OrderNumber == orderNumber && o.Status == OrderStatus.Shipped)
@@ -447,9 +443,9 @@ public class OrderService(
                     $"주문 {orderNumber} 구매 적립", order.Id, ct);
             }
 
-            await tx.CommitAsync(ct);
+            await tx.CommitOnceAsync(ct);
             return OrderResult.Ok(earned > 0 ? $"배송 완료로 바꾸고 {earned:N0}P를 적립했습니다." : "배송 완료로 바꿨습니다.", orderNumber);
-        });
+        }, ct);
     }
 
     /// <summary>관리자 취소 (발송 전까지, 재고 복구)</summary>
@@ -504,10 +500,8 @@ public class OrderService(
     private async Task<OrderResult> CancelCoreAsync(string? userId, string orderNumber, OrderStatus[] cancellable,
         string message, string reason, CancellationToken ct)
     {
-        var strategy = db.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async () =>
+        return await db.InTransactionAsync(async tx =>
         {
-            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var now = clock.GetUtcNow().UtcDateTime;
 
             var orderId = await db.Orders
@@ -553,9 +547,9 @@ public class OrderService(
             // 취소 안내 메일도 같은 트랜잭션으로 아웃박스에 넣는다
             await mailer.QueueAsync(orderId.Value, OrderMailKind.Cancelled, ct: ct);
 
-            await tx.CommitAsync(ct);
+            await tx.CommitOnceAsync(ct);
             return OrderResult.Ok(message, orderNumber);
-        });
+        }, ct);
     }
 
     private string NewOrderNumber()

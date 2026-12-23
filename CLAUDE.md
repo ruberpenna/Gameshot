@@ -34,7 +34,7 @@ deploy/               운영 배포 스크립트와 README
 
 ```bash
 dotnet build
-dotnet test                                                   # 122개, 실제 DB를 건드리지 않음
+dotnet test                                                   # 129개, 실제 DB를 건드리지 않음
 dotnet run --project src/GameShot.Web --launch-profile http   # http://localhost:5120
 dotnet ef migrations add 이름 --project src/GameShot.Web --output-dir Data/Migrations
 dotnet ef database update --project src/GameShot.Web
@@ -81,16 +81,20 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 - **메일 본문 인코딩**: 사용자 입력은 `HtmlEncoder.Create(UnicodeRanges.All)`로 인코딩한다(한글은 그대로).
 - **Identity 기본 페이지**: 직접 만들지 않은 페이지는 `UnsupportedIdentityPages`에서 404로 막는다.
   기본 "개인정보 삭제"는 주문 FK 때문에 오류가 나므로 막힌 상태를 유지한다.
-- **DB가 안 되면 운영이 통째로 죽는다** (2026-10-17~12-14 장애): DB 서버 SQL Server가 멈추자 앱이 시작 단계의
-  마이그레이션에서 죽고 NSSM이 23초마다 재시작했다(서비스 상태는 "실행 중"으로 보임). 확인은 `/healthz`와
-  `data\logs`. SQL Server가 돌아와도 앱이 옛 비밀번호로 계속 재시도해 `gameshot_app` 로그인이 잠겼었다.
-  `setup-db.ps1`은 이제 잠금 정책을 끄고 잠금을 푼다.
+- **DB 장애** (2026-10-17~12-14, 원인은 DB 서버 PC의 Windows 재설치): 예전에는 DB가 안 되면 앱이 시작하다 죽고 재시작을
+  반복했다. 지금은 앱이 떠 있는 채로 점검 화면(503, `MaintenancePage`)을 보여 주고, 시작 작업(`StartupTasks`)이 재시도하다가
+  DB가 돌아오면 저절로 정상이 된다. 개발 환경에서는 점검 화면 대신 개발자 예외 화면이 나온다. 확인은 `/healthz`와 `data\logs`.
+  DB 로그인 실패(18456)면 아래 "DB 비밀번호를 바꾸면" 순서로 복구한다(앱이 떠 있으므로 서비스 재시작 필요).
+- **트랜잭션은 `db.InTransactionAsync` + `tx.CommitOnceAsync`로** (`Data/RetryableTransaction.cs`): 연결이 끊기면 자동으로 다시
+  실행하므로(`EnableRetryOnFailure`) `BeginTransactionAsync`를 직접 부르면 예외가 난다. 재시도 때 변경 추적을 비워 주문이 두 번
+  저장되는 것을 막고, 커밋 도중 끊기면 재시도하지 않는다.
+- **이 PC는 수·토 03:22에 재부팅된다** (사용자가 스케줄러로 예약). 이때 2~3분 끊기는 것은 정상이다.
 - **공유 폴더 위치**: `X:`는 이제 `\\192.168.0.12\Passport_5T`(DB 서버가 아닌 PC)다. DB 서버에서 `setup-db.ps1`을
   돌릴 때는 `\\192.168.0.12\Passport_5T\gameshot_setup\setup-db.ps1`로 실행한다.
 - **DB 비밀번호를 바꾸면**: DB 서버에서 `setup-db.ps1` → 이 PC에서 `tools\import-connection.ps1` →
   `deploy\new-config.ps1 -PublicBaseUrl https://gameshot.pennatic.info -Force` 순서. 운영 설정까지 바꿔야 한다.
 
-## 진행 상황 (2026-10-15 기준)
+## 진행 상황 (2026-12-23 기준)
 
 | 기능 | 상태 |
 |---|---|
@@ -103,6 +107,7 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 | 이메일 (아웃박스+재시도, 비밀번호 찾기, 가입 인증, 주문 메일) | 완료 |
 | 찜·리뷰 (배송 완료 구매자만 리뷰, 별점 분포) | 완료 |
 | 배포 (Windows 서비스 :9876, 도메인 연결) | 완료 |
+| DB 장애에 버티기 (점검 화면, 자동 재시도·복구) | 완료, 운영 배포는 `deploy\update.ps1` 필요 |
 | UI 개편 (모던 게임 스토어 디자인, 모바일 대응) | 완료, 운영 반영됨 |
 
 결제는 실제 PG를 붙이지 않고 가상 결제로 둔다(사용자 결정).
@@ -111,8 +116,6 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 
 우선순위 순.
 
-0. **DB 장애에 버티기**: 시작 때 DB에 못 붙어도 앱은 떠 있고 `/healthz`만 Unhealthy, DB가 돌아오면 자동 복구.
-   시작 마이그레이션 재시도, `EnableRetryOnFailure` 검토. DB 서버의 SQL Server 서비스 시작 유형 "자동" 확인(사용자).
 1. **자동 백업**: DB와 `G:\gameshot_app\data`(키·업로드·설정). Penna의 `deploy\backup.ps1`·작업 스케줄러 방식을 참고.
 2. **운영·개발 DB 분리**: 지금은 같은 DB라 개발 중 테스트 데이터가 운영에 보인다. DB 서버에서 `GameShot_Prod`와
    전용 계정을 만들어야 한다(`gameshot_app`은 DB 생성 권한 없음, DB 서버 작업은 사용자가 직접).

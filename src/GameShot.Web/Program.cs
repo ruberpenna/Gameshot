@@ -15,6 +15,8 @@ using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -47,7 +49,14 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection 설정이 없습니다. user-secrets를 확인하세요.");
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     // DB 서버가 SQL Server 2019라서 호환성 수준 150에 맞춘다
-    options.UseSqlServer(connectionString, sql => sql.UseCompatibilityLevel(150)));
+    options.UseSqlServer(connectionString, sql => sql
+            .UseCompatibilityLevel(150)
+            // 잠깐 끊긴 연결은 다시 시도한다. 트랜잭션은 InTransactionAsync(RetryableTransaction)로 써야 한다
+            .EnableRetryOnFailure(2, TimeSpan.FromSeconds(2), null))
+        // 같은 예외를 받는 쪽(점검 화면·예외 처리기·작업자)에서 기록하므로 EF가 긴 스택을 또 남기지 않게 한다
+        .ConfigureWarnings(w => w.Log(
+            (RelationalEventId.ConnectionError, LogLevel.Debug),
+            (CoreEventId.QueryIterationFailed, LogLevel.Debug))));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
@@ -109,6 +118,14 @@ builder.Services.AddSingleton<IImageStorage, LocalImageStorage>();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ApplicationDbContext>("database")
     .AddCheck<StartupHealthCheck>("startup");
+// DB가 응답하지 않을 때 상태 확인까지 오래 매달리지 않게
+builder.Services.Configure<HealthCheckServiceOptions>(o =>
+{
+    foreach (var check in o.Registrations)
+    {
+        check.Timeout = TimeSpan.FromSeconds(5);
+    }
+});
 
 // 관리자 화면 업로드 한도 (이미지 5MB + 여유)
 builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = 6 * 1024 * 1024);
@@ -130,6 +147,7 @@ else
     app.UseExceptionHandler("/Home/Error");
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
+    app.UseMaintenancePage();
 }
 
 // Cloudflare(Flexible)·프록시가 HTTPS를 맡으면 앱까지는 http로 오므로, 여기서 리다이렉트하면 무한 반복된다
@@ -140,6 +158,8 @@ if (app.Configuration.GetValue("Https:Redirect", true))
 app.BlockUnsupportedIdentityPages();
 app.UseRouting();
 
+// 직접 적지 않으면 맨 앞에 자동으로 붙어서, 로그인 확인 중 난 DB 오류가 예외 처리기를 거치지 않는다
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();

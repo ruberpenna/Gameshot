@@ -10,6 +10,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using GameShot.Web.Services;
 
 namespace GameShot.Tests.Web;
 
@@ -45,6 +47,14 @@ public sealed class GameShotFactory : WebApplicationFactory<Program>
             services.RemoveAll<IMailTransport>();
             services.AddSingleton<IMailTransport>(new FakeMailTransport());
         });
+    }
+
+    /// <summary>시작 작업이 끝나기 전에는 점검 화면이 나오므로 기다린다</summary>
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        var host = base.CreateHost(builder);
+        host.Services.GetRequiredService<StartupState>().WhenReadyAsync().WaitAsync(TimeSpan.FromSeconds(30)).GetAwaiter().GetResult();
+        return host;
     }
 
     /// <summary>이 주소로 마지막에 쌓인 메일</summary>
