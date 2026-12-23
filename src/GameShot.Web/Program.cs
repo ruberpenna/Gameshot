@@ -136,6 +136,12 @@ CultureInfo.DefaultThreadCurrentUICulture = korean;
 
 var app = builder.Build();
 
+// 백업·복원 명령이면 웹 서버를 띄우지 않고 그 일만 하고 끝낸다 (deploy\backup.ps1이 사용)
+if (await DatabaseBackup.TryRunCommandAsync(args, app.Services) is { } exitCode)
+{
+    return exitCode;
+}
+
 app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
@@ -187,6 +193,7 @@ app.MapRazorPages()
    .WithStaticAssets();
 
 app.Run();
+return 0;
 
 // 통합 테스트(WebApplicationFactory)에서 참조할 수 있게
 public partial class Program;

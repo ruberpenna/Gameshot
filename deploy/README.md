@@ -19,7 +19,7 @@ G:\gameshot_app\
     logs\        서비스 로그 (10MB마다 교체)
 ```
 
-백업할 것은 DB와 `data\` 폴더다.
+DB와 `data\` 폴더는 매일 백업한다(아래 "백업").
 
 ## 처음 한 번
 
@@ -45,6 +45,48 @@ powershell -ExecutionPolicy Bypass -File deploy\update.ps1
 
 테스트 → 발행 → 서비스 멈춤 → 앱 교체 → 서비스 시작 → `/healthz` 확인 순서로 진행한다.
 DB 마이그레이션은 앱이 시작하면서 적용한다(`Database:MigrateOnStartup`).
+
+## 백업
+
+매일 04:45에 예약 작업 `gameshot-backup`이 `deploy\backup.ps1`을 돌린다. 등록은 관리자 PowerShell에서 한 번만 한다.
+
+```
+powershell -ExecutionPolicy Bypass -File deploy\register-backup-task.ps1
+```
+
+```
+G:\gameshot_backups\           두 번째 사본: D:\gameshot_backups (다른 디스크)
+  db\gameshot_날짜_시각.zip    DB 전체 (30일 보관, 최신 7개는 항상 남김)
+  data\                        업로드 이미지·로그인 키·config.json (최신 상태 하나)
+```
+
+- 결과는 `G:\gameshot_app\data\logs\backup.log`에 남는다.
+- 회원 정보와 비밀값이 들어 있다. 폴더는 등록한 사용자·SYSTEM·관리자만 읽을 수 있고, 클라우드에는 올리지 않는다.
+- SQL Server의 `.bak`이 아니라 앱이 내용을 읽어 만든 파일이다. `.bak`은 DB 서버 디스크에만 쓸 수 있어서
+  DB 서버를 다시 설치하면 함께 사라진다.
+
+### 복원 연습 (운영은 그대로)
+
+DB 서버의 SSMS에서 빈 DB를 만들고, 이 PC에서 복원한 뒤, 확인이 끝나면 SSMS에서 `GameShot_Restore`를 지운다.
+
+```sql
+CREATE DATABASE GameShot_Restore;
+ALTER AUTHORIZATION ON DATABASE::GameShot_Restore TO gameshot_app;
+```
+
+```
+powershell -ExecutionPolicy Bypass -File deploy\restore.ps1 -Database GameShot_Restore
+```
+
+### DB를 잃었을 때
+
+1. 관리자 PowerShell에서 `Stop-Service gameshot` (켜져 있으면 빈 DB에 먼저 표를 만들어 복원이 거부된다)
+2. DB 서버에서 `setup-db.ps1` → 이 PC에서 `tools\import-connection.ps1` → `deploy\new-config.ps1 ... -Force`
+3. `powershell -ExecutionPolicy Bypass -File deploy\restore.ps1 -Database GameShot`
+   (가장 최근 백업을 쓴다. 다른 것은 `-File`로 지정)
+4. 관리자 PowerShell에서 `Start-Service gameshot`, `/healthz` 확인
+
+`data\`를 잃었으면 `G:\gameshot_backups\data`의 내용을 `G:\gameshot_app\data`에 복사한다.
 
 ## Nginx Proxy Manager
 

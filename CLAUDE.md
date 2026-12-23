@@ -34,7 +34,7 @@ deploy/               운영 배포 스크립트와 README
 
 ```bash
 dotnet build
-dotnet test                                                   # 129개, 실제 DB를 건드리지 않음
+dotnet test                                                   # 133개, 실제 DB를 건드리지 않음
 dotnet run --project src/GameShot.Web --launch-profile http   # http://localhost:5120
 dotnet ef migrations add 이름 --project src/GameShot.Web --output-dir Data/Migrations
 dotnet ef database update --project src/GameShot.Web
@@ -88,6 +88,8 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 - **트랜잭션은 `db.InTransactionAsync` + `tx.CommitOnceAsync`로** (`Data/RetryableTransaction.cs`): 연결이 끊기면 자동으로 다시
   실행하므로(`EnableRetryOnFailure`) `BeginTransactionAsync`를 직접 부르면 예외가 난다. 재시도 때 변경 추적을 비워 주문이 두 번
   저장되는 것을 막고, 커밋 도중 끊기면 재시도하지 않는다.
+- **DB 백업은 앱 명령이다** (`GameShot.Web.exe backup-db|restore-db`, `Data/DatabaseBackup.cs`): EF 모델의 표만 읽으므로
+  마이그레이션 SQL로 모델 밖의 표를 만들면 백업에서 빠진다. 새 열 형식을 쓰면 `Read`가 지원하는지 확인한다.
 - **이 PC는 수·토 03:22에 재부팅된다** (사용자가 스케줄러로 예약). 이때 2~3분 끊기는 것은 정상이다.
 - **공유 폴더 위치**: `X:`는 이제 `\\192.168.0.12\Passport_5T`(DB 서버가 아닌 PC)다. DB 서버에서 `setup-db.ps1`을
   돌릴 때는 `\\192.168.0.12\Passport_5T\gameshot_setup\setup-db.ps1`로 실행한다.
@@ -108,6 +110,7 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 | 찜·리뷰 (배송 완료 구매자만 리뷰, 별점 분포) | 완료 |
 | 배포 (Windows 서비스 :9876, 도메인 연결) | 완료 |
 | DB 장애에 버티기 (점검 화면, 자동 재시도·복구) | 완료, 운영 반영됨 |
+| 자동 백업 (DB+운영 데이터, 매일 04:45, 복원 명령) | 코드 완료, 배포와 예약 작업 등록 필요 |
 | UI 개편 (모던 게임 스토어 디자인, 모바일 대응) | 완료, 운영 반영됨 |
 
 결제는 실제 PG를 붙이지 않고 가상 결제로 둔다(사용자 결정).
@@ -116,7 +119,8 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 
 우선순위 순.
 
-1. **자동 백업**: DB와 `G:\gameshot_app\data`(키·업로드·설정). Penna의 `deploy\backup.ps1`·작업 스케줄러 방식을 참고.
+1. **백업 마무리**: 배포 후 `deploy\register-backup-task.ps1`(관리자) 실행, 실제 SQL Server에 복원 연습 한 번
+   (`deploy/README.md`의 "복원 연습"). 지금까지 실제 자료의 복원은 SQLite로만 확인했다.
 2. **운영·개발 DB 분리**: 지금은 같은 DB라 개발 중 테스트 데이터가 운영에 보인다. DB 서버에서 `GameShot_Prod`와
    전용 계정을 만들어야 한다(`gameshot_app`은 DB 생성 권한 없음, DB 서버 작업은 사용자가 직접).
 3. **테스트 데이터 정리**: 로컬·운영 공용 DB에 테스트 계정(`cart-test-*`, `admin-test-*`@example.test),
