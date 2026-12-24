@@ -122,6 +122,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.Property(p => p.ThumbnailPath).HasMaxLength(300);
             e.HasIndex(p => p.Slug).IsUnique();
             e.HasIndex(p => p.ReleaseDate);
+            e.HasIndex(p => p.IgdbId).IsUnique().HasFilter("[IgdbId] IS NOT NULL");
             e.HasOne(p => p.Genre).WithMany(g => g.Products).OnDelete(DeleteBehavior.SetNull);
         });
 

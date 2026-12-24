@@ -306,6 +306,9 @@ namespace GameShot.Web.Data.Migrations
                     b.Property<int?>("GenreId")
                         .HasColumnType("int");
 
+                    b.Property<long?>("IgdbId")
+                        .HasColumnType("bigint");
+
                     b.Property<bool>("IsPublished")
                         .HasColumnType("bit");
 
@@ -337,6 +340,10 @@ namespace GameShot.Web.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("GenreId");
+
+                    b.HasIndex("IgdbId")
+                        .IsUnique()
+                        .HasFilter("[IgdbId] IS NOT NULL");
 
                     b.HasIndex("ReleaseDate");
 

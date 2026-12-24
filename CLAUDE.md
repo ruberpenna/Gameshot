@@ -20,11 +20,11 @@ src/GameShot.Web/
   Controllers/        쇼핑몰 (Products, Cart, Checkout, Orders, My, Wishlist, Home)
   Areas/Admin/        관리자 (대시보드·주문·상품·쿠폰·회원·리뷰), Admin 역할만
   Areas/Identity/     로그인·가입·비밀번호 찾기·내 정보 (기본 Identity UI를 덮어씀)
-  Services/           업무 로직 (Catalog, Cart, Order, Benefit, Review, Wishlist, Mail/…, Identity/…)
+  Services/           업무 로직 (Catalog, Cart, Order, Benefit, Review, Wishlist, GameImport, Igdb/…, Mail/…, Identity/…)
   Models/             엔티티 (Catalog, Shopping, Ordering, Benefits, Community, Mail)
   Data/               ApplicationDbContext, Migrations, CatalogSeeder(개발용 샘플), AdminBootstrap
 tests/GameShot.Tests/ 서비스 테스트, Web/ 통합 테스트, TestServices(서비스 조립)·TestClock(시간 이동)
-tools/                DB 준비 스크립트 (setup-db.ps1은 DB 서버에서, import-connection.ps1은 개발 PC에서)
+tools/                DB 준비 스크립트 (setup-db.ps1은 DB 서버에서, import-connection.ps1·set-igdb.ps1은 개발 PC에서)
 deploy/               운영 배포 스크립트와 README
 ```
 
@@ -34,7 +34,7 @@ deploy/               운영 배포 스크립트와 README
 
 ```bash
 dotnet build
-dotnet test                                                   # 133개, 실제 DB를 건드리지 않음
+dotnet test                                                   # 144개, 실제 DB를 건드리지 않음
 dotnet run --project src/GameShot.Web --launch-profile http   # http://localhost:5120
 dotnet ef migrations add 이름 --project src/GameShot.Web --output-dir Data/Migrations
 dotnet ef database update --project src/GameShot.Web
@@ -44,7 +44,7 @@ dotnet ef database update --project src/GameShot.Web
 
 ## 설정과 비밀값
 
-- 개발: user-secrets (`ConnectionStrings:DefaultConnection`, `Mail:*`, `Admin:Emails:0`). git에 넣지 않는다.
+- 개발: user-secrets (`ConnectionStrings:DefaultConnection`, `Mail:*`, `Admin:Emails:0`, `Igdb:*`). git에 넣지 않는다.
 - 운영: `G:\gameshot_app\data\config.json` (서비스 환경 변수 `GAMESHOT_CONFIG`로 읽음).
 - `appsettings.json`의 `Shop`: 결제 기한 30분, 비회원 장바구니 보관 30일, 포인트 적립 1%, 정리 주기 1분.
 - 관리자 역할은 `Admin:Emails`에 적힌 회원에게 앱 시작 때 부여된다. 지금 관리자는 mr_kururu@naver.com.
@@ -90,13 +90,18 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
   저장되는 것을 막고, 커밋 도중 끊기면 재시도하지 않는다.
 - **DB 백업은 앱 명령이다** (`GameShot.Web.exe backup-db|restore-db`, `Data/DatabaseBackup.cs`): EF 모델의 표만 읽으므로
   마이그레이션 SQL로 모델 밖의 표를 만들면 백업에서 빠진다. 새 열 형식을 쓰면 `Read`가 지원하는지 확인한다.
+- **게임 가져오기** (`GameImportService`, `Services/Igdb/`): 관리자가 IGDB에서 골라 비공개 상품으로 등록한다. IGDB에는 가격·재고가
+  없어서 옵션은 0원·판매중지로 만들고, 판매가 0원이면 판매중으로 켤 수 없다. IGDB는 비상업 용도만 무료다(실제 판매를 하면 제휴 필요).
+  키는 `tools\set-igdb.ps1`로 user-secrets와 운영 config.json에 넣는다. 네이버 쇼핑 API는 2026-07-31에 종료돼 쓸 수 없다.
+- **새 마이그레이션과 공용 DB**: 운영과 DB가 같아서, 열을 추가한 코드는 운영에 배포(또는 `database update`)하기 전까지
+  개발 서버에서 "열 이름이 잘못되었습니다" 오류가 난다. 반대로 열을 지우는 마이그레이션은 먼저 적용하면 운영이 깨진다.
 - **이 PC는 수·토 03:22에 재부팅된다** (사용자가 스케줄러로 예약). 이때 2~3분 끊기는 것은 정상이다.
 - **공유 폴더 위치**: `X:`는 이제 `\\192.168.0.12\Passport_5T`(DB 서버가 아닌 PC)다. DB 서버에서 `setup-db.ps1`을
   돌릴 때는 `\\192.168.0.12\Passport_5T\gameshot_setup\setup-db.ps1`로 실행한다.
 - **DB 비밀번호를 바꾸면**: DB 서버에서 `setup-db.ps1` → 이 PC에서 `tools\import-connection.ps1` →
   `deploy\new-config.ps1 -PublicBaseUrl https://gameshot.pennatic.info -Force` 순서. 운영 설정까지 바꿔야 한다.
 
-## 진행 상황 (2026-12-23 기준)
+## 진행 상황 (2026-12-24 기준)
 
 | 기능 | 상태 |
 |---|---|
@@ -111,6 +116,7 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 | 배포 (Windows 서비스 :9876, 도메인 연결) | 완료 |
 | DB 장애에 버티기 (점검 화면, 자동 재시도·복구) | 완료, 운영 반영됨 |
 | 자동 백업 (DB+운영 데이터, 매일 04:45, 복원 명령) | 완료, 운영 반영됨 (2026-12-23 예약 작업 등록) |
+| 게임 가져오기 (IGDB 검색·발매 예정·최근 90일 → 비공개 상품) | 코드 완료, IGDB 키 입력과 배포 필요 |
 | UI 개편 (모던 게임 스토어 디자인, 모바일 대응) | 완료, 운영 반영됨 |
 
 결제는 실제 PG를 붙이지 않고 가상 결제로 둔다(사용자 결정).
@@ -119,17 +125,19 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 
 우선순위 순.
 
-1. **백업 복원 연습**: 실제 SQL Server에 한 번 복원해 보기
+1. **게임 가져오기 마무리**: `tools\set-igdb.ps1`로 키 입력 후 배포. 실제 IGDB 응답으로 검색·한국어 제목·발매일을 확인한다
+   (지금까지는 가짜 응답으로만 확인, 특히 Switch 2의 IGDB 번호 508). 영어 소개 글을 한국어로 바꾸는 것은 아직 손으로 한다.
+2. **백업 복원 연습**: 실제 SQL Server에 한 번 복원해 보기
    (`deploy/README.md`의 "복원 연습"). 지금까지 실제 자료의 복원은 SQLite로만 확인했다.
-2. **운영·개발 DB 분리**: 지금은 같은 DB라 개발 중 테스트 데이터가 운영에 보인다. DB 서버에서 `GameShot_Prod`와
+3. **운영·개발 DB 분리**: 지금은 같은 DB라 개발 중 테스트 데이터가 운영에 보인다. DB 서버에서 `GameShot_Prod`와
    전용 계정을 만들어야 한다(`gameshot_app`은 DB 생성 권한 없음, DB 서버 작업은 사용자가 직접).
-3. **테스트 데이터 정리**: 로컬·운영 공용 DB에 테스트 계정(`cart-test-*`, `admin-test-*`@example.test),
+4. **테스트 데이터 정리**: 로컬·운영 공용 DB에 테스트 계정(`cart-test-*`, `admin-test-*`@example.test),
    테스트 상품 "테스트 신작", 취소된 테스트 주문, 쿠폰 `WELCOME10`, 리뷰 1개가 남아 있다.
-4. **관리자 임시 비밀번호 정리**: mr_kururu@naver.com 로그인 후 비밀번호 변경, `.local/dev-admin.txt` 삭제.
-5. **상품 상세 이미지 여러 장 관리** (지금 관리자는 대표 이미지만 올림).
-6. **공지사항·Q&A 게시판** (예전 ASP 메뉴에 있던 것).
-7. **회원 탈퇴** (주문 기록 보존을 위해 익명화 방식으로).
-8. **이메일 변경** (인증 메일을 거쳐서).
-9. **SQL Server로 도는 통합 테스트**: 동시 주문처럼 SQLite로는 검증 못 하는 부분.
-10. **관리자 화면 디자인**을 쇼핑몰 새 디자인에 맞추기.
-11. **Data Protection 키 암호화** (지금은 `data\keys`에 평문 XML, 폴더 권한으로만 보호).
+5. **관리자 임시 비밀번호 정리**: mr_kururu@naver.com 로그인 후 비밀번호 변경, `.local/dev-admin.txt` 삭제.
+6. **상품 상세 이미지 여러 장 관리** (지금 관리자는 대표 이미지만 올림).
+7. **공지사항·Q&A 게시판** (예전 ASP 메뉴에 있던 것).
+8. **회원 탈퇴** (주문 기록 보존을 위해 익명화 방식으로).
+9. **이메일 변경** (인증 메일을 거쳐서).
+10. **SQL Server로 도는 통합 테스트**: 동시 주문처럼 SQLite로는 검증 못 하는 부분.
+11. **관리자 화면 디자인**을 쇼핑몰 새 디자인에 맞추기.
+12. **Data Protection 키 암호화** (지금은 `data\keys`에 평문 XML, 폴더 권한으로만 보호).

@@ -46,6 +46,17 @@ powershell -ExecutionPolicy Bypass -File deploy\update.ps1
 테스트 → 발행 → 서비스 멈춤 → 앱 교체 → 서비스 시작 → `/healthz` 확인 순서로 진행한다.
 DB 마이그레이션은 앱이 시작하면서 적용한다(`Database:MigrateOnStartup`).
 
+## 게임 가져오기(IGDB) 키
+
+관리자 화면 "상품 > 게임 가져오기"에 필요하다. [Twitch 개발자 콘솔](https://dev.twitch.tv/console/apps/create)에서 앱을 등록해
+(2단계 인증 필요, 리디렉션 URL `http://localhost`, 클라이언트 유형 기밀) 받은 키를 넣는다.
+
+```
+powershell -ExecutionPolicy Bypass -File tools\set-igdb.ps1
+```
+
+접속을 확인한 뒤 user-secrets와 `data\config.json`에 저장한다. 운영에는 서비스를 재시작해야 반영된다.
+
 ## 백업
 
 매일 04:45에 예약 작업 `gameshot-backup`이 `deploy\backup.ps1`을 돌린다. 등록은 관리자 PowerShell에서 한 번만 한다.

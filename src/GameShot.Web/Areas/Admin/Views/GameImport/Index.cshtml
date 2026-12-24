@@ -1,0 +1,147 @@
+@model GameImportViewModel
+@{
+    ViewData["Title"] = "게임 가져오기";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-controller="Products" asp-action="Index">상품 관리</a></li>
+        <li class="breadcrumb-item active" aria-current="page">게임 가져오기</li>
+    </ol>
+</nav>
+
+<h1 class="h4 mb-1">게임 가져오기</h1>
+<p class="small text-muted">
+    <a href="https://www.igdb.com" target="_blank" rel="noopener">IGDB.com</a>의 게임 정보를 비공개 상품으로 등록합니다.
+    가격과 재고는 가져온 뒤에 직접 입력하세요.
+</p>
+
+@if (!Model.IsConfigured)
+{
+    <div class="alert alert-warning">
+        <strong>IGDB 접속 키가 없습니다.</strong>
+        <ol class="mb-0 mt-2">
+            <li><a href="https://dev.twitch.tv/console/apps/create" target="_blank" rel="noopener">Twitch 개발자 콘솔</a>에서 앱을 등록합니다. (2단계 인증 필요, 리디렉션 URL은 <code>http://localhost</code>, 클라이언트 유형은 기밀)</li>
+            <li>이 PC의 PowerShell에서 <code>tools\set-igdb.ps1</code>을 실행해 Client ID와 Secret을 넣습니다.</li>
+            <li>관리자 PowerShell에서 <code>Restart-Service gameshot</code>으로 다시 시작합니다.</li>
+        </ol>
+    </div>
+    return;
+}
+
+<form method="get" asp-action="Index" class="d-flex flex-wrap gap-2 mb-3">
+    <input type="search" name="q" value="@Model.Q" class="form-control" style="max-width: 24rem" placeholder="게임 제목 (한글·영문)" aria-label="게임 제목" />
+    <select name="platform" class="form-select w-auto" aria-label="플랫폼">
+        <option value="">모든 플랫폼</option>
+        @foreach (var p in Model.Platforms)
+        {
+            <option value="@p.Code" selected="@(p.Code == Model.Platform)">@p.Name</option>
+        }
+    </select>
+    <button type="submit" class="btn btn-dark text-nowrap">검색</button>
+</form>
+
+<ul class="nav nav-tabs mb-3">
+    @if (Model.Q is not null)
+    {
+        <li class="nav-item"><span class="nav-link active">검색 결과</span></li>
+    }
+    <li class="nav-item"><a class="nav-link @(Model.List == "upcoming" ? "active" : "")" asp-action="Index" asp-route-list="upcoming" asp-route-platform="@Model.Platform">발매 예정</a></li>
+    <li class="nav-item"><a class="nav-link @(Model.List == "recent" ? "active" : "")" asp-action="Index" asp-route-list="recent" asp-route-platform="@Model.Platform">최근 90일</a></li>
+</ul>
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+}
+else if (Model.Games.Count == 0)
+{
+    <p class="text-muted">
+        찾은 게임이 없습니다.
+        @if (IgdbCatalog.HasHangul(Model.Q))
+        {
+            <text>한국어 제목이 등록되지 않은 게임이 많으니 영문 제목으로도 찾아보세요.</text>
+        }
+    </p>
+}
+
+<div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+    @foreach (var g in Model.Games)
+    {
+        <div class="col">
+            <form method="post" asp-action="Import" class="card h-100 import-card">
+                <input type="hidden" name="igdbId" value="@g.IgdbId" />
+                <input type="hidden" name="q" value="@Model.Q" />
+                <input type="hidden" name="list" value="@Model.List" />
+                <input type="hidden" name="platform" value="@Model.Platform" />
+                <div class="card-body d-flex gap-3">
+                    @if (g.CoverUrl is not null)
+                    {
+                        <img src="@g.CoverUrl" alt="" class="import-cover" loading="lazy" />
+                    }
+                    else
+                    {
+                        <div class="import-cover d-flex align-items-center justify-content-center small text-muted">표지 없음</div>
+                    }
+                    <div class="flex-grow-1" style="min-width: 0">
+                        <div class="fw-semibold">@g.Title</div>
+                        @if (g.Title != g.OriginalTitle)
+                        {
+                            <div class="small text-muted">@g.OriginalTitle</div>
+                        }
+                        <div class="small text-muted mb-2">
+                            @(g.ReleaseDate?.ToString("yyyy.MM.dd") ?? g.ReleaseText ?? "발매일 미정")
+                            @if (g.GenreName is not null)
+                            {
+                                <text>· @g.GenreName</text>
+                            }
+                            @if (g.Publisher is not null)
+                            {
+                                <br />@g.Publisher
+                            }
+                        </div>
+                        @if (g.ProductId is { } productId)
+                        {
+                            <a class="btn btn-sm btn-outline-secondary" asp-controller="Products" asp-action="Edit" asp-route-id="@productId">가져온 상품 보기</a>
+                        }
+                        else
+                        {
+                            @if (g.SameTitle)
+                            {
+                                <div class="small text-danger mb-2">제목이 같은 상품이 이미 있습니다.</div>
+                            }
+                            <div class="small mb-2">
+                                @foreach (var p in g.Platforms)
+                                {
+                                    var inputId = $"p-{g.IgdbId}-{p.Id}";
+                                    <div class="form-check">
+                                        <input type="checkbox" class="form-check-input" name="platformIds" value="@p.Id" id="@inputId"
+                                               checked="@(string.IsNullOrEmpty(Model.Platform) || Model.Platform == p.Code)" />
+                                        <label class="form-check-label" for="@inputId">@p.Name</label>
+                                    </div>
+                                }
+                                <div class="form-check mt-2 pt-2 border-top">
+                                    <input type="checkbox" class="form-check-input" name="screenshots" value="true" id="s-@g.IgdbId" checked />
+                                    <label class="form-check-label" for="s-@g.IgdbId">스크린샷도 상세 설명에 넣기 (최대 @(GameImportService.MaxScreenshots)장)</label>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-dark">가져오기</button>
+                        }
+                    </div>
+                </div>
+            </form>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        // 이미지를 받는 동안 다시 누르지 않게
+        document.querySelectorAll('.import-card').forEach(form => form.addEventListener('submit', () => {
+            const button = form.querySelector('button[type=submit]');
+            button.disabled = true;
+            button.textContent = '가져오는 중...';
+        }));
+        window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+    </script>
+}

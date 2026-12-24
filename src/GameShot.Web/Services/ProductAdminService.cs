@@ -251,6 +251,11 @@ public class ProductAdminService(ApplicationDbContext db)
         {
             return "판매가는 정가보다 클 수 없습니다.";
         }
+        // 가져온 게임의 옵션은 0원으로 시작하므로, 가격을 빠뜨린 채 팔리지 않게 막는다
+        if (form is { IsActive: true, SalePrice: 0 })
+        {
+            return "판매가를 입력해야 '판매중'으로 바꿀 수 있습니다.";
+        }
         if (!await db.Platforms.AnyAsync(p => p.Id == form.PlatformId, ct))
         {
             return "없는 플랫폼입니다.";

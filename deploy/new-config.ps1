@@ -65,6 +65,8 @@ $config = [ordered]@{
     DataProtection = @{ KeysPath = (Join-Path $dataDir 'keys') }
     Storage = @{ UploadsPath = (Join-Path $dataDir 'uploads') }
     Admin = @{ Emails = $adminEmails }
+    # 게임 정보 가져오기 (tools\set-igdb.ps1로 넣은 키, 없으면 비움)
+    Igdb = @{ ClientId = Secret 'Igdb:ClientId'; ClientSecret = Secret 'Igdb:ClientSecret' }
     Mail = [ordered]@{
         PublicBaseUrl = $PublicBaseUrl
         PickupDirectory = (Join-Path $dataDir 'mail')

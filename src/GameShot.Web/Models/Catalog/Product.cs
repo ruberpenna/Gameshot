@@ -25,6 +25,9 @@ public class Product
 
     public bool IsPublished { get; set; } = true;
 
+    /// <summary>IGDB에서 가져온 게임이면 그 번호 (같은 게임을 두 번 가져오지 않게)</summary>
+    public long? IgdbId { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public int? GenreId { get; set; }

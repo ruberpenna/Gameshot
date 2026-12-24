@@ -10,6 +10,7 @@ using GameShot.Web.Data;
 using GameShot.Web.Models;
 using GameShot.Web.Services;
 using GameShot.Web.Services.Identity;
+using GameShot.Web.Services.Igdb;
 using GameShot.Web.Services.Mail;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Http.Features;
@@ -112,6 +113,15 @@ builder.Services.AddScoped<BenefitAdminService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<ProductAdminService>();
 builder.Services.AddScoped<AdminDashboardService>();
+// 게임 정보 가져오기 (IGDB). 키가 없으면 화면에서 설정 방법만 안내한다
+builder.Services.Configure<IgdbOptions>(builder.Configuration.GetSection(IgdbOptions.Section));
+builder.Services.AddSingleton<IgdbSession>();
+builder.Services.AddHttpClient<IgdbClient>(c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(15);
+    c.MaxResponseContentBufferSize = 10 * 1024 * 1024;
+});
+builder.Services.AddScoped<GameImportService>();
 builder.Services.AddSingleton<IImageStorage, LocalImageStorage>();
 
 // 배포 스크립트·모니터링용 상태 확인 (DB 연결 포함)

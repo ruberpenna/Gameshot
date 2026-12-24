@@ -44,3 +44,12 @@ body.admin {
 .variant-table .w-stock {
   width: 5.5rem;
 }
+
+.import-cover {
+  flex: 0 0 96px;
+  width: 96px;
+  height: 136px;
+  object-fit: cover;
+  background: #eef0f3;
+  border-radius: .375rem;
+}
