@@ -208,6 +208,8 @@ public sealed class GameImportTests : IAsyncLifetime
 
         public Task<ImageSaveResult> SaveProductImageAsync(Stream content, string fileName, CancellationToken ct = default) =>
             Task.FromResult(ImageSaveResult.Ok($"/uploads/{++_count}.jpg"));
+
+        public void Delete(string path) => throw new NotSupportedException();
     }
 
     [Theory]

@@ -1,12 +1,9 @@
 using System.Net;
 using GameShot.Web.Data;
-using GameShot.Web.Models;
 using GameShot.Web.Models.Catalog;
 using GameShot.Web.Services;
 using GameShot.Web.Services.Igdb;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,29 +13,13 @@ public sealed class GameImportPagesTests(GameShotFactory factory) : IClassFixtur
 {
     private const string Page = "/admin/products/import";
 
-    private static async Task<HttpClient> AdminClientAsync(WebApplicationFactory<Program> app)
-    {
-        var client = app.CreateClient();
-        var email = $"import-{Guid.NewGuid():N}@example.test";
-        await client.RegisterAsync(email, "관리" + Random.Shared.Next(100_000, 999_999));
-        using (var scope = app.Services.CreateScope())
-        {
-            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            await users.AddToRoleAsync((await users.FindByEmailAsync(email))!, AdminBootstrap.AdminRole);
-        }
-        // 역할은 로그인할 때 쿠키에 담긴다
-        await client.LogoutAsync();
-        await client.LoginAsync(email, "gameshot123");
-        return client;
-    }
-
     [Fact]
     public async Task 관리자가_아니면_열_수_없고_키가_없으면_설정_방법을_안내한다()
     {
         var guest = await factory.CreateNoRedirectClient().GetAsync(Page);
         Assert.Equal(HttpStatusCode.Redirect, guest.StatusCode);
 
-        var html = await (await AdminClientAsync(factory)).GetStringAsync(Page);
+        var html = await (await factory.CreateAdminClientAsync()).GetStringAsync(Page);
         Assert.Contains("IGDB 접속 키가 없습니다", html);
     }
 
@@ -56,7 +37,7 @@ public sealed class GameImportPagesTests(GameShotFactory factory) : IClassFixtur
                 b.UseSetting("Storage:UploadsPath", uploads.FullName);
                 b.ConfigureServices(s => s.AddHttpClient<IgdbClient>().ConfigurePrimaryHttpMessageHandler(() => igdb));
             });
-            var client = await AdminClientAsync(app);
+            var client = await app.CreateAdminClientAsync();
             int ps5;
             using (var scope = app.Services.CreateScope())
             {

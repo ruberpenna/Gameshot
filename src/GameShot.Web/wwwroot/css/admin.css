@@ -3,6 +3,14 @@ body.admin {
   margin-bottom: 0;
 }
 
+/* 좁은 화면에서 메뉴가 넘치면 페이지 전체가 아니라 메뉴만 옆으로 넘긴다 */
+.admin > .navbar > .container-fluid {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.admin > .navbar > .container-fluid::-webkit-scrollbar { display: none; }
+
 .admin-main {
   max-width: 1400px;
 }
@@ -53,3 +61,65 @@ body.admin {
   background: #eef0f3;
   border-radius: .375rem;
 }
+
+/* 상품 수정: 상세 이미지 칸 */
+.image-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: .75rem;
+  margin: 0 0 .75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.image-tile {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: .5rem;
+}
+
+.image-tile-photo {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #eef0f3;
+}
+
+.image-tile-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.image-tile-tools {
+  display: flex;
+  gap: .35rem;
+  padding: .4rem;
+}
+
+.image-tile-tools .form-select { min-width: 0; }
+.image-tile-tools .btn { flex: none; }
+.image-tile-tools .btn-check:not(:checked) + .btn .when-on,
+.image-tile-tools .btn-check:checked + .btn .when-off { display: none; }
+
+/* 저장하면 어떻게 되는지 사진 위에 표시 */
+.image-tile.is-new .image-tile-photo::after,
+.image-tile:has(.btn-check:checked) .image-tile-photo::after {
+  content: "새 이미지";
+  position: absolute;
+  top: .4rem;
+  left: .4rem;
+  padding: .1rem .5rem;
+  border-radius: 1rem;
+  background: #198754;
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.image-tile:has(.btn-check:checked) .image-tile-photo::after {
+  content: "저장하면 삭제";
+  background: #dc3545;
+}
+
+.image-tile:has(.btn-check:checked) img { opacity: .25; }

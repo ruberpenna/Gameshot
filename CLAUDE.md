@@ -20,7 +20,7 @@ src/GameShot.Web/
   Controllers/        쇼핑몰 (Products, Cart, Checkout, Orders, My, Wishlist, Home)
   Areas/Admin/        관리자 (대시보드·주문·상품·쿠폰·회원·리뷰), Admin 역할만
   Areas/Identity/     로그인·가입·비밀번호 찾기·내 정보 (기본 Identity UI를 덮어씀)
-  Services/           업무 로직 (Catalog, Cart, Order, Benefit, Review, Wishlist, GameImport, Igdb/…, Mail/…, Identity/…)
+  Services/           업무 로직 (Catalog, Cart, Order, Benefit, Review, Wishlist, DetailImage, GameImport, Igdb/…, Mail/…, Identity/…)
   Models/             엔티티 (Catalog, Shopping, Ordering, Benefits, Community, Mail)
   Data/               ApplicationDbContext, Migrations, CatalogSeeder(개발용 샘플), AdminBootstrap
 tests/GameShot.Tests/ 서비스 테스트, Web/ 통합 테스트, TestServices(서비스 조립)·TestClock(시간 이동)
@@ -34,7 +34,7 @@ deploy/               운영 배포 스크립트와 README
 
 ```bash
 dotnet build
-dotnet test                                                   # 152개, 실제 DB를 건드리지 않음
+dotnet test                                                   # 164개, 실제 DB를 건드리지 않음
 dotnet run --project src/GameShot.Web --launch-profile http   # http://localhost:5120
 dotnet ef migrations add 이름 --project src/GameShot.Web --output-dir Data/Migrations
 dotnet ef database update --project src/GameShot.Web
@@ -70,7 +70,7 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 - **브라우저 확인용 개발 서버는 메일 끄고**: user-secrets에 실제 SMTP가 있어서 그대로 띄우면 진짜 메일이 나간다.
   `Mail__SmtpHost=""` 환경 변수를 주고 띄운다(메일은 `App_Data/mail`에 .eml로 남음).
 - **Razor에서 한글 바로 앞 식**: `@v.Stock개`는 한글까지 식별자로 읽혀 빌드가 깨진다. `@(v.Stock)개`처럼 괄호로 감싼다.
-  반복 변수 이름을 `page`로 쓰면 `@page` 지시문으로 읽힌다.
+  반복 변수 이름을 `page`로 쓰면 `@page` 지시문으로 읽힌다. `data-*` 속성은 값이 null이어도 빈 값으로 출력된다(다른 속성은 빠짐).
 - **SQLite 테스트와 쿼리 모양**: SQLite는 `APPLY`가 없어서 "하위 컬렉션에서 FirstOrDefault로 여러 열 고르기" 같은
   프로젝션은 테스트에서 실패한다. 스칼라 서브쿼리로 쓰거나 2단계로 조회한다.
 - **ExecuteUpdate/ExecuteDelete와 변경 추적**: 같은 DbContext에 추적 중인 객체가 낡는다. 재고처럼 일괄 수정되는 값은
@@ -97,6 +97,11 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
   키는 `tools\set-igdb.ps1`로 user-secrets와 운영 config.json에 넣는다. 네이버 쇼핑 API는 2026-07-31에 종료돼 쓸 수 없다.
 - **게임 케이스 틀** (`_GameCase`, `Product.ShowCaseFrame`): 평평한 표지에 CSS로 플랫폼별 케이스를 씌운다. 가져온 게임은 켜져 있고,
   이미 패키지 사진인 상품(샘플 5개 등)은 꺼 둬야 이중으로 보이지 않는다. 장바구니·주문의 작은 이미지에는 씌우지 않는다.
+- **상세 이미지** (`DetailImageService`, `wwwroot/js/admin-product.js`): 상품 저장 폼이 추가·삭제·순서(`Images.Added/Removed/Order`)를
+  함께 보낸다. 순서에 없는 이미지는 지우지 않고 뒤에 둔다(그사이 다른 창에서 추가한 것일 수 있다). 파일은 DB에 저장된 뒤에만 지운다.
+  대표 이미지는 바꿔도 예전 파일을 지우지 않는다. 지난 주문(`OrderItem.ThumbnailPath`)이 그 파일을 보여 준다.
+- **업로드 한도**: 파일 하나는 `Program.cs`의 `FormOptions`(6MB), 요청 전체는 `ProductsController`의 `RequestSizeLimit`(60MB)로 정한다.
+  운영 접속 경로(Cloudflare 한도 100MB, 프록시)는 58MB까지 통과하는 것을 확인했다(2026-12-25).
 - **새 마이그레이션과 공용 DB**: 운영과 DB가 같아서, 열을 추가한 코드는 운영에 배포(또는 `database update`)하기 전까지
   개발 서버에서 "열 이름이 잘못되었습니다" 오류가 난다. 반대로 열을 지우는 마이그레이션은 먼저 적용하면 운영이 깨진다.
 - **이 PC는 수·토 03:22에 재부팅된다** (사용자가 스케줄러로 예약). 이때 2~3분 끊기는 것은 정상이다.
@@ -105,7 +110,7 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 - **DB 비밀번호를 바꾸면**: DB 서버에서 `setup-db.ps1` → 이 PC에서 `tools\import-connection.ps1` →
   `deploy\new-config.ps1 -PublicBaseUrl https://gameshot.pennatic.info -Force` 순서. 운영 설정까지 바꿔야 한다.
 
-## 진행 상황 (2026-12-24 기준)
+## 진행 상황 (2026-12-25 기준)
 
 | 기능 | 상태 |
 |---|---|
@@ -122,6 +127,7 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 | 자동 백업 (DB+운영 데이터, 매일 04:45, 복원 명령) | 완료, 운영 반영됨 (2026-12-23 예약 작업 등록) |
 | 게임 가져오기 (IGDB 검색·발매 예정·최근 90일 → 비공개 상품) | 완료, 운영 반영됨 (2026-12-25) |
 | 게임 케이스 틀·한국판 표지 | 완료, 운영 반영됨 (2026-12-25) |
+| 상세 이미지 관리 (여러 장 추가·삭제·순서 바꾸기) | 완료, 운영 배포 전 |
 | UI 개편 (모던 게임 스토어 디자인, 모바일 대응) | 완료, 운영 반영됨 |
 
 결제는 실제 PG를 붙이지 않고 가상 결제로 둔다(사용자 결정).
@@ -136,8 +142,9 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
    전용 계정을 만들어야 한다(`gameshot_app`은 DB 생성 권한 없음, DB 서버 작업은 사용자가 직접).
 3. **테스트 데이터 정리**: 로컬·운영 공용 DB에 테스트 계정(`cart-test-*`, `admin-test-*`@example.test),
    테스트 상품 "테스트 신작", 취소된 테스트 주문, 쿠폰 `WELCOME10`, 리뷰 1개가 남아 있다.
-4. **관리자 임시 비밀번호 정리**: mr_kururu@naver.com 로그인 후 비밀번호 변경, `.local/dev-admin.txt` 삭제.
-5. **상품 상세 이미지 여러 장 관리** (지금 관리자는 대표 이미지만 올림).
+4. **관리자 임시 비밀번호 정리**: mr_kururu@naver.com 로그인 후 비밀번호 변경. (`.local/dev-admin.txt`는 사용자가 남겨 두기로 함)
+5. **.NET 보안 업데이트**: 이 PC의 런타임과 NuGet 패키지가 10.0.13이다. 10.0.14~10.0.16(2026-12-08)이 모두 보안 업데이트다.
+   운영 앱도 이 PC의 런타임으로 돈다. 런타임 설치에는 관리자 권한이 필요하다.
 6. **공지사항·Q&A 게시판** (예전 ASP 메뉴에 있던 것).
 7. **회원 탈퇴** (주문 기록 보존을 위해 익명화 방식으로).
 8. **이메일 변경** (인증 메일을 거쳐서).

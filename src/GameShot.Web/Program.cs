@@ -123,6 +123,7 @@ builder.Services.AddHttpClient<IgdbClient>(c =>
 });
 builder.Services.AddScoped<GameImportService>();
 builder.Services.AddSingleton<IImageStorage, LocalImageStorage>();
+builder.Services.AddScoped<DetailImageService>();
 
 // 배포 스크립트·모니터링용 상태 확인 (DB 연결 포함)
 builder.Services.AddHealthChecks()
@@ -137,7 +138,7 @@ builder.Services.Configure<HealthCheckServiceOptions>(o =>
     }
 });
 
-// 관리자 화면 업로드 한도 (이미지 5MB + 여유)
+// 관리자 화면 업로드 한도. 파일 하나마다 (이미지 5MB + 여유), 요청 전체는 ProductsController에서 정한다
 builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = 6 * 1024 * 1024);
 
 var korean = new CultureInfo("ko-KR");

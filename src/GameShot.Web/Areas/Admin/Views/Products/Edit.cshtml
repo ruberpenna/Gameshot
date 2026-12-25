@@ -18,7 +18,7 @@
     }
 </div>
 
-<form method="post" enctype="multipart/form-data"
+<form method="post" enctype="multipart/form-data" id="productForm" data-unsaved="@(ViewData.ModelState.IsValid ? "" : "true")"
       asp-action="@(Model.IsNew ? "Create" : "Edit")" asp-route-id="@Model.Id" class="card mb-4">
     <div class="card-header bg-white"><strong>기본 정보</strong></div>
     <div class="card-body">
@@ -28,12 +28,13 @@
                 <div class="row g-3">
                     <div class="col-md-7">
                         <label asp-for="Form.Title" class="form-label"></label>
-                        <input asp-for="Form.Title" class="form-control" />
+                        <input asp-for="Form.Title" class="form-control" required />
                         <span asp-validation-for="Form.Title" class="text-danger small"></span>
                     </div>
                     <div class="col-md-5">
                         <label asp-for="Form.Slug" class="form-label"></label>
-                        <input asp-for="Form.Slug" class="form-control" placeholder="elden-ring" />
+                        <input asp-for="Form.Slug" class="form-control" placeholder="elden-ring" required
+                               pattern="[a-z0-9]+(-[a-z0-9]+)*" title="영문 소문자·숫자·하이픈만 쓸 수 있습니다. (예: elden-ring)" />
                         <span asp-validation-for="Form.Slug" class="text-danger small"></span>
                     </div>
                     <div class="col-md-4">
@@ -75,18 +76,34 @@
                     <div id="thumbCase" class="admin-case @(Model.ThumbnailPath is null || !Model.Form.ShowCaseFrame ? "d-none" : "")">
                         <partial name="_GameCase" model="new GameCaseModel(Model.ThumbnailPath ?? string.Empty, string.Empty, Model.Variants.FirstOrDefault()?.Platform.Name)" />
                     </div>
-                    @if (Model.ThumbnailPath is null)
-                    {
-                        <div id="thumbEmpty" class="small text-muted py-5">이미지 없음</div>
-                    }
+                    <div id="thumbEmpty" class="small text-muted py-5 @(Model.ThumbnailPath is null ? "" : "d-none")">이미지 없음</div>
                 </div>
-                <input type="file" name="thumbnail" id="thumbnail" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+                <input type="file" name="thumbnail" id="thumbnail" class="form-control" accept=".jpg,.jpeg,.png,.webp" autocomplete="off" />
                 <div class="form-text">jpg·png·webp, 5MB 이하. 새로 올리면 기존 이미지를 바꿉니다.</div>
+                <div id="thumbProblem" class="small text-danger" role="alert"></div>
                 <div class="form-check form-switch mt-2">
                     <input asp-for="Form.ShowCaseFrame" class="form-check-input" role="switch" />
                     <label asp-for="Form.ShowCaseFrame" class="form-check-label"></label>
                 </div>
                 <div class="form-text">평평한 표지 그림일 때 켭니다. 이미 패키지 사진이면 끄세요.</div>
+            </div>
+            <div class="col-12">
+                <div class="mb-2">
+                    상세 이미지 <span class="small text-muted"><span id="detailCount">@Model.Images.Count</span> / @(DetailImageService.MaxCount)장</span>
+                    <div class="form-text mt-0">상품 화면 아래쪽에 이 순서대로 나옵니다. 번호를 고르면 그 자리로 옮겨지고, 저장해야 반영됩니다.</div>
+                </div>
+                <ul class="image-tiles" id="detailImages" data-max-count="@DetailImageService.MaxCount"
+                    data-max-bytes="@LocalImageStorage.MaxBytes" data-max-batch-bytes="@DetailImageService.MaxBatchBytes">
+                    @foreach (var tile in Model.Images)
+                    {
+                        <partial name="_DetailImageTile" model="tile" />
+                    }
+                </ul>
+                <template id="detailTile"><partial name="_DetailImageTile" model="new DetailImageTile(null, string.Empty)" /></template>
+                <label class="form-label" for="detailFiles">이미지 추가</label>
+                <input type="file" multiple name="Images.Added" id="detailFiles" class="form-control" accept=".jpg,.jpeg,.png,.webp" autocomplete="off" />
+                <div class="form-text">여러 장을 한 번에 고를 수 있습니다. jpg·png·webp, 한 장에 5MB 이하.</div>
+                <div id="detailProblems" class="small text-danger" role="alert"></div>
             </div>
         </div>
     </div>
@@ -191,24 +208,5 @@
 }
 
 @section Scripts {
-    <script>
-        // 고른 이미지와 케이스 틀을 저장 전에 미리 보기
-        const plain = document.getElementById('thumbPreview');
-        const framed = document.getElementById('thumbCase');
-        const frame = document.getElementById('Form_ShowCaseFrame');
-        function showThumb() {
-            const hasImage = !!plain.getAttribute('src');
-            plain.classList.toggle('d-none', !hasImage || frame.checked);
-            framed.classList.toggle('d-none', !hasImage || !frame.checked);
-        }
-        document.getElementById('thumbnail').addEventListener('change', e => {
-            const file = e.target.files[0];
-            if (!file) return;
-            plain.src = framed.querySelector('img').src = URL.createObjectURL(file);
-            frame.checked = false; // 직접 올리는 것은 패키지 사진일 때가 많다. 표지 그림이면 다시 켠다
-            document.getElementById('thumbEmpty')?.remove();
-            showThumb();
-        });
-        frame.addEventListener('change', showThumb);
-    </script>
+    <script src="~/js/admin-product.js" asp-append-version="true"></script>
 }

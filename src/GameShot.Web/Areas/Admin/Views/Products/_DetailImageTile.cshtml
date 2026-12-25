@@ -1,0 +1,18 @@
+@model DetailImageTile
+@* 번호 목록은 admin-product.js가 채운다. autocomplete="off"는 뒤로 가기 때 브라우저가 예전 값을 다른 칸에 넣지 않게 한다 *@
+<li class="image-tile @(Model.Id is null ? "is-new" : "")">
+    <input type="hidden" name="Images.Order" value="@Model.Id" autocomplete="off" />
+    <div class="image-tile-photo"><img src="@Model.Path" alt="상세 이미지" loading="@(Model.Id is null ? null : "lazy")" /></div>
+    <div class="image-tile-tools">
+        <select class="form-select form-select-sm" data-position aria-label="순서" autocomplete="off"></select>
+        @if (Model.Id is { } id)
+        {
+            <input type="checkbox" class="btn-check" name="Images.Removed" value="@id" id="remove-@id" checked="@Model.Removed" autocomplete="off" aria-label="삭제" />
+            <label class="btn btn-sm btn-outline-danger" for="remove-@id"><span class="when-off">삭제</span><span class="when-on">되돌리기</span></label>
+        }
+        else
+        {
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-discard>빼기</button>
+        }
+    </div>
+</li>

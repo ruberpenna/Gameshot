@@ -1,9 +1,11 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using GameShot.Web.Data;
+using GameShot.Web.Models;
 using GameShot.Web.Models.Mail;
 using GameShot.Web.Services.Mail;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -106,10 +108,44 @@ public static partial class HttpClientFormExtensions
     public static async Task<HttpResponseMessage> SubmitFormAsync(
         this HttpClient client, string pageUrl, IDictionary<string, string> fields, string? postUrl = null)
     {
-        var page = await client.GetStringAsync(pageUrl);
-        var token = TokenPattern().Match(page).Groups[1].Value;
-        var body = new Dictionary<string, string>(fields) { ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token) };
+        var body = new Dictionary<string, string>(fields) { ["__RequestVerificationToken"] = await client.TokenAsync(pageUrl) };
         return await client.PostAsync(postUrl ?? pageUrl, new FormUrlEncodedContent(body));
+    }
+
+    /// <summary>파일이 있는 폼(multipart/form-data) 제출. 이름이 같은 칸을 여러 번 보낼 수 있다</summary>
+    public static async Task<HttpResponseMessage> SubmitMultipartAsync(this HttpClient client, string pageUrl,
+        IEnumerable<(string Name, string Value)> fields, params (string Name, string FileName, byte[] Content)[] files)
+    {
+        using var body = new MultipartFormDataContent { { new StringContent(await client.TokenAsync(pageUrl)), "__RequestVerificationToken" } };
+        foreach (var (name, value) in fields)
+        {
+            body.Add(new StringContent(value), name);
+        }
+        foreach (var (name, fileName, content) in files)
+        {
+            body.Add(new ByteArrayContent(content), name, fileName);
+        }
+        return await client.PostAsync(pageUrl, body);
+    }
+
+    private static async Task<string> TokenAsync(this HttpClient client, string pageUrl) =>
+        WebUtility.HtmlDecode(TokenPattern().Match(await client.GetStringAsync(pageUrl)).Groups[1].Value);
+
+    /// <summary>새 관리자 계정으로 로그인한 클라이언트</summary>
+    public static async Task<HttpClient> CreateAdminClientAsync(this WebApplicationFactory<Program> app)
+    {
+        var client = app.CreateClient();
+        var email = $"admin-{Guid.NewGuid():N}@example.test";
+        await client.RegisterAsync(email, "관리" + Random.Shared.Next(100_000, 999_999));
+        using (var scope = app.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            await users.AddToRoleAsync((await users.FindByEmailAsync(email))!, AdminBootstrap.AdminRole);
+        }
+        // 역할은 로그인할 때 쿠키에 담긴다
+        await client.LogoutAsync();
+        await client.LoginAsync(email, "gameshot123");
+        return client;
     }
 
     public static Task<HttpResponseMessage> RegisterAsync(this HttpClient client, string email, string nickname,

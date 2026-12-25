@@ -160,6 +160,8 @@ public class ProductAdminService(ApplicationDbContext db)
     public Task<Product?> GetAsync(int id, CancellationToken ct = default) =>
         db.Products
             .AsNoTracking()
+            .AsSplitQuery()
+            .Include(p => p.Images)
             .Include(p => p.Variants.OrderBy(v => v.Platform.SortOrder).ThenBy(v => v.Id))
                 .ThenInclude(v => v.Platform)
             .FirstOrDefaultAsync(p => p.Id == id, ct);

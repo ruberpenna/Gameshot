@@ -8,6 +8,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace GameShot.Tests;
@@ -205,7 +206,7 @@ public sealed class AdminTests : IAsyncLifetime
         var root = Directory.CreateTempSubdirectory("gameshot-test-");
         try
         {
-            var storage = new LocalImageStorage(new FakeEnv(root.FullName), new ConfigurationBuilder().Build());
+            var storage = Storage(root.FullName);
             byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
 
             var ok = await storage.SaveProductImageAsync(new MemoryStream(png), "cover.PNG");
@@ -228,6 +229,51 @@ public sealed class AdminTests : IAsyncLifetime
             root.Delete(recursive: true);
         }
     }
+
+    [Fact]
+    public async Task 이미지_지우기는_올린_상품_이미지만_지운다()
+    {
+        var root = Directory.CreateTempSubdirectory("gameshot-test-");
+        try
+        {
+            var storage = Storage(root.FullName);
+            byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
+            var path = (await storage.SaveProductImageAsync(new MemoryStream(png), "a.png")).Path!;
+            var file = Path.Combine(root.FullName, path.TrimStart('/'));
+
+            // 앱에 들어 있는 샘플 이미지, 업로드 폴더 안의 다른 폴더, 폴더를 벗어나는 경로
+            string[] others = ["images/products/sample.jpg", "uploads/keep.png", "uploads/products-old/keep.png", "secret.txt"];
+            foreach (var other in others)
+            {
+                var full = Path.Combine(root.FullName, other);
+                Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                File.WriteAllText(full, "keep");
+            }
+            foreach (var attempt in new[]
+            {
+                "/images/products/sample.jpg", "/uploads/products/../keep.png", "/uploads/products/../products-old/keep.png",
+                "/uploads/products/../../secret.txt", @"/uploads/products/..\..\secret.txt",
+                "/uploads/products/" + Path.Combine(root.FullName, "secret.txt"), "/uploads/products/", "",
+            })
+            {
+                storage.Delete(attempt);
+            }
+            Assert.All(others, other => Assert.True(File.Exists(Path.Combine(root.FullName, other)), other));
+            Assert.True(File.Exists(file));
+
+            storage.Delete(path);
+            Assert.False(File.Exists(file));
+            storage.Delete(path); // 이미 없어도 오류가 나지 않는다
+            storage.Delete("/uploads/products/209901/none.png");
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    private static LocalImageStorage Storage(string webRoot) =>
+        new(new FakeEnv(webRoot), new ConfigurationBuilder().Build(), NullLogger<LocalImageStorage>.Instance);
 
     private async Task<string> PaidOrder(int quantity)
     {
