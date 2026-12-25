@@ -1,0 +1,11 @@
+@using GameShot.Web.Services
+@model GameCaseModel
+@* 원본 표지는 그대로 두고 CSS로만 씌운다. 제조사 로고 대신 플랫폼 이름을 글자로 쓴다 *@
+<div class="game-case @PlatformStyle.CssClass(Model.PlatformName ?? "")" data-game-case>
+    <div class="game-case-box">
+        <div class="game-case-front">
+            <div class="game-case-band" aria-hidden="true">@PlatformStyle.CaseName(Model.PlatformName)</div>
+            <img src="@Model.Src" alt="@Model.Alt" loading="@(Model.Lazy ? "lazy" : null)" />
+        </div>
+    </div>
+</div>

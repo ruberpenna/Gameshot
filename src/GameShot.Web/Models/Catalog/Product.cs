@@ -23,6 +23,9 @@ public class Product
     /// <summary>wwwroot 기준 대표 이미지 경로</summary>
     public string? ThumbnailPath { get; set; }
 
+    /// <summary>대표 이미지가 평평한 표지라서 화면에서 플랫폼별 게임 케이스 틀을 씌울지. 이미 패키지 사진이면 끈다</summary>
+    public bool ShowCaseFrame { get; set; }
+
     public bool IsPublished { get; set; } = true;
 
     /// <summary>IGDB에서 가져온 게임이면 그 번호 (같은 게임을 두 번 가져오지 않게)</summary>

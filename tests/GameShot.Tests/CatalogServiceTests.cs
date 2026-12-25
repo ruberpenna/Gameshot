@@ -52,6 +52,16 @@ public sealed class CatalogServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task 케이스_틀은_거른_플랫폼을_따르고_아니면_첫_번째_플랫폼을_쓴다()
+    {
+        async Task<string?> CaseOf(string? platform) =>
+            (await _catalog.SearchAsync(new ProductFilter { Platform = platform })).Items.Single(c => c.Slug == "multi").CasePlatform;
+
+        Assert.Equal("PlayStation 5", await CaseOf(null));
+        Assert.Equal("Nintendo Switch 2", await CaseOf("switch2"));
+    }
+
+    [Fact]
     public async Task 비공개이거나_판매중인_옵션이_없는_상품은_제외된다()
     {
         var result = await _catalog.SearchAsync(new ProductFilter());

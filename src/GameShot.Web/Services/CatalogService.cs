@@ -29,6 +29,7 @@ public record ProductFilter
 }
 
 /// <summary>목록에 보여줄 상품 카드 (가격은 판매 중인 SKU 중 최저가)</summary>
+/// <param name="CasePlatform">케이스 틀에 쓸 플랫폼 이름. 플랫폼으로 거른 목록이면 그 플랫폼, 아니면 첫 번째</param>
 public record ProductCard(
     int Id,
     string Slug,
@@ -41,7 +42,9 @@ public record ProductCard(
     IReadOnlyList<string> Platforms,
     double? AverageRating = null,
     int ReviewCount = 0,
-    int MaxDiscountRate = 0)
+    int MaxDiscountRate = 0,
+    bool ShowCaseFrame = false,
+    string? CasePlatform = null)
 {
     public int DiscountRate =>
         MinSalePrice is { } sale && ListPriceAtMin is { } list && list > 0 && sale < list
@@ -103,6 +106,7 @@ public class CatalogService(ApplicationDbContext db, TimeProvider clock)
             p.Slug,
             p.Title,
             p.ThumbnailPath,
+            p.ShowCaseFrame,
             p.ReleaseDate,
             MinSalePrice = p.Variants.Where(v => v.IsActive).Min(v => (int?)v.SalePrice),
             ListPriceAtMin = p.Variants
@@ -135,17 +139,22 @@ public class CatalogService(ApplicationDbContext db, TimeProvider clock)
         var platformsByProduct = (await db.ProductVariants
                 .AsNoTracking()
                 .Where(v => v.IsActive && ids.Contains(v.ProductId))
-                .Select(v => new { v.ProductId, v.Platform.Name, v.Platform.SortOrder })
+                .Select(v => new { v.ProductId, v.Platform.Code, v.Platform.Name, v.Platform.SortOrder })
                 .Distinct()
                 .ToListAsync(ct))
             .GroupBy(x => x.ProductId)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.OrderBy(x => x.SortOrder).Select(x => x.Name).ToList());
+            .ToDictionary(g => g.Key, g => g.OrderBy(x => x.SortOrder).ToList());
 
         var items = rows
-            .Select(r => new ProductCard(
-                r.Id, r.Slug, r.Title, r.ThumbnailPath, r.ReleaseDate,
-                r.MinSalePrice, r.ListPriceAtMin, r.InStock,
-                platformsByProduct.GetValueOrDefault(r.Id) ?? [], r.AverageRating, r.ReviewCount, r.MaxDiscountRate))
+            .Select(r =>
+            {
+                var platforms = platformsByProduct.GetValueOrDefault(r.Id) ?? [];
+                return new ProductCard(
+                    r.Id, r.Slug, r.Title, r.ThumbnailPath, r.ReleaseDate,
+                    r.MinSalePrice, r.ListPriceAtMin, r.InStock,
+                    platforms.Select(x => x.Name).ToList(), r.AverageRating, r.ReviewCount, r.MaxDiscountRate,
+                    r.ShowCaseFrame, (platforms.Find(x => x.Code == filter.Platform) ?? platforms.FirstOrDefault())?.Name);
+            })
             .ToList();
 
         return new PagedResult<ProductCard>(items, page, PageSize, total);

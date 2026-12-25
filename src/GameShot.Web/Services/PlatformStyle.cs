@@ -11,6 +11,14 @@ public static class PlatformStyle
         _ => "pf-etc",
     };
 
+    /// <summary>케이스 띠에 쓸 이름 (Switch는 제조사까지, 나머지는 짧게)</summary>
+    public static string CaseName(string? platformName) => platformName switch
+    {
+        null => "",
+        _ when platformName.StartsWith("Nintendo", StringComparison.OrdinalIgnoreCase) => platformName,
+        _ => ShortName(platformName),
+    };
+
     /// <summary>카드에 쓸 짧은 이름 (PlayStation 5 → PS5)</summary>
     public static string ShortName(string platformName) => platformName
         .Replace("PlayStation ", "PS", StringComparison.OrdinalIgnoreCase)

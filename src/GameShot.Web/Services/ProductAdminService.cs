@@ -38,6 +38,9 @@ public class ProductForm
     [Display(Name = "공개")]
     public bool IsPublished { get; set; } = true;
 
+    [Display(Name = "표지에 게임 케이스 틀 씌우기")]
+    public bool ShowCaseFrame { get; set; }
+
     public static ProductForm From(Product p) => new()
     {
         Title = p.Title,
@@ -48,6 +51,7 @@ public class ProductForm
         Summary = p.Summary,
         Description = p.Description,
         IsPublished = p.IsPublished,
+        ShowCaseFrame = p.ShowCaseFrame,
     };
 }
 
@@ -277,6 +281,7 @@ public class ProductAdminService(ApplicationDbContext db)
         p.Summary = Blank(f.Summary);
         p.Description = Blank(f.Description);
         p.IsPublished = f.IsPublished;
+        p.ShowCaseFrame = f.ShowCaseFrame;
     }
 
     private static void Apply(ProductVariant v, VariantForm f)

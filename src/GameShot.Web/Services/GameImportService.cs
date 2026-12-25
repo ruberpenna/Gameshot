@@ -66,6 +66,7 @@ public partial class GameImportService(ApplicationDbContext db, IgdbClient igdb,
             GenreId = genreName is null ? null : await db.Genres.Where(g => g.Name == genreName).Select(g => (int?)g.Id).FirstOrDefaultAsync(ct),
             Description = Cut(game.Summary, 10_000),
             IsPublished = false,
+            ShowCaseFrame = true, // IGDB 표지는 평평한 그림이다
         };
         foreach (var platform in platforms)
         {
@@ -77,7 +78,10 @@ public partial class GameImportService(ApplicationDbContext db, IgdbClient igdb,
             });
         }
 
-        product.ThumbnailPath = await SaveImageAsync(game.Cover?.ImageId, "cover_big_2x", ct);
+        foreach (var cover in IgdbCatalog.CoverImageIds(game))
+        {
+            product.ThumbnailPath ??= await SaveImageAsync(cover, "cover_big_2x", ct);
+        }
         if (withScreenshots)
         {
             foreach (var shot in game.Screenshots.Take(MaxScreenshots))
@@ -140,7 +144,7 @@ public partial class GameImportService(ApplicationDbContext db, IgdbClient igdb,
             var isImported = imported.TryGetValue(g.Id, out var productId);
             return new ImportCandidate(
                 g.Id, korean ?? g.Name, g.Name,
-                IgdbClient.ImageUrl(g.Cover?.ImageId, "cover_big"),
+                IgdbClient.ImageUrl(IgdbCatalog.CoverImageIds(g).FirstOrDefault(), "cover_big"),
                 IgdbCatalog.Publisher(g), IgdbCatalog.GenreName(g), date,
                 date is null ? g.ReleaseDates.OrderBy(r => r.Date ?? long.MaxValue).Select(r => r.Human).FirstOrDefault() : null,
                 supported,

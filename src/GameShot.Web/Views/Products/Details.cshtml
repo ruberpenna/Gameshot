@@ -26,7 +26,14 @@
 <div class="row g-4 g-lg-5 mt-1">
     <div class="col-md-5">
         <div class="detail-gallery">
-            @if (p.ThumbnailPath is not null)
+            @if (p.ThumbnailPath is not null && p.ShowCaseFrame)
+            {
+                var shown = p.Variants.FirstOrDefault(v => !v.IsSoldOut) ?? p.Variants.FirstOrDefault();
+                <div class="detail-thumb detail-case">
+                    <partial name="_GameCase" model="new GameCaseModel(p.ThumbnailPath, p.Title, shown?.Platform.Name)" />
+                </div>
+            }
+            else if (p.ThumbnailPath is not null)
             {
                 <img src="@p.ThumbnailPath" alt="@p.Title" class="img-fluid detail-thumb" />
             }
@@ -90,6 +97,7 @@
                     {
                         <label class="option-card @(v.IsSoldOut ? "is-soldout" : "")">
                             <input class="form-check-input" type="radio" name="variantId" value="@v.Id"
+                                   data-case-class="@GameShot.Web.Services.PlatformStyle.CssClass(v.Platform.Name)" data-case-name="@GameShot.Web.Services.PlatformStyle.CaseName(v.Platform.Name)"
                                    checked="@(v == firstAvailable)" disabled="@v.IsSoldOut" />
                             <span class="flex-grow-1 min-w-0">
                                 <span class="pf-badge @GameShot.Web.Services.PlatformStyle.CssClass(v.Platform.Name) me-1">@GameShot.Web.Services.PlatformStyle.ShortName(v.Platform.Name)</span>
@@ -165,3 +173,18 @@
 
 <hr class="my-5" />
 <partial name="_Reviews" model="Model" />
+
+@section Scripts {
+    @if (p.ShowCaseFrame)
+    {
+        <script>
+            // 고른 옵션의 플랫폼에 맞춰 케이스 색과 이름을 바꾼다
+            document.querySelector('.option-list')?.addEventListener('change', e => {
+                const gameCase = document.querySelector('[data-game-case]');
+                if (!gameCase || !e.target.dataset.caseClass) return;
+                gameCase.className = 'game-case ' + e.target.dataset.caseClass;
+                gameCase.querySelector('.game-case-band').textContent = e.target.dataset.caseName;
+            });
+        </script>
+    }
+}

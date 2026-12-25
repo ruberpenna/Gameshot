@@ -34,7 +34,7 @@ deploy/               운영 배포 스크립트와 README
 
 ```bash
 dotnet build
-dotnet test                                                   # 150개, 실제 DB를 건드리지 않음
+dotnet test                                                   # 152개, 실제 DB를 건드리지 않음
 dotnet run --project src/GameShot.Web --launch-profile http   # http://localhost:5120
 dotnet ef migrations add 이름 --project src/GameShot.Web --output-dir Data/Migrations
 dotnet ef database update --project src/GameShot.Web
@@ -94,6 +94,8 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 - **게임 가져오기** (`GameImportService`, `Services/Igdb/`): 관리자가 IGDB에서 골라 비공개 상품으로 등록한다. IGDB에는 가격·재고가
   없어서 옵션은 0원·판매중지로 만들고, 판매가 0원이면 판매중으로 켤 수 없다. IGDB는 비상업 용도만 무료다(실제 판매를 하면 제휴 필요).
   키는 `tools\set-igdb.ps1`로 user-secrets와 운영 config.json에 넣는다. 네이버 쇼핑 API는 2026-07-31에 종료돼 쓸 수 없다.
+- **게임 케이스 틀** (`_GameCase`, `Product.ShowCaseFrame`): 평평한 표지에 CSS로 플랫폼별 케이스를 씌운다. 가져온 게임은 켜져 있고,
+  이미 패키지 사진인 상품(샘플 5개 등)은 꺼 둬야 이중으로 보이지 않는다. 장바구니·주문의 작은 이미지에는 씌우지 않는다.
 - **새 마이그레이션과 공용 DB**: 운영과 DB가 같아서, 열을 추가한 코드는 운영에 배포(또는 `database update`)하기 전까지
   개발 서버에서 "열 이름이 잘못되었습니다" 오류가 난다. 반대로 열을 지우는 마이그레이션은 먼저 적용하면 운영이 깨진다.
 - **이 PC는 수·토 03:22에 재부팅된다** (사용자가 스케줄러로 예약). 이때 2~3분 끊기는 것은 정상이다.
@@ -118,6 +120,7 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 | DB 장애에 버티기 (점검 화면, 자동 재시도·복구) | 완료, 운영 반영됨 |
 | 자동 백업 (DB+운영 데이터, 매일 04:45, 복원 명령) | 완료, 운영 반영됨 (2026-12-23 예약 작업 등록) |
 | 게임 가져오기 (IGDB 검색·발매 예정·최근 90일 → 비공개 상품) | 완료, 운영 반영됨 (2026-12-25) |
+| 게임 케이스 틀·한국판 표지 | 코드 완료, 운영 배포 필요 |
 | UI 개편 (모던 게임 스토어 디자인, 모바일 대응) | 완료, 운영 반영됨 |
 
 결제는 실제 PG를 붙이지 않고 가상 결제로 둔다(사용자 결정).

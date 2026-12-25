@@ -85,6 +85,26 @@ public sealed class GameImportPagesTests(GameShotFactory factory) : IClassFixtur
             Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/products/elden-ring")).StatusCode);
             Assert.Contains("가져온 상품 보기", await client.GetStringAsync($"{Page}?q=elden"));
 
+            // 공개하면 표지에 케이스 틀이 씌워지고, 설정을 끄면 원본 이미지만 나온다
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                await db.Products.ExecuteUpdateAsync(s => s.SetProperty(p => p.IsPublished, true));
+                await db.ProductVariants.ExecuteUpdateAsync(s => s.SetProperty(v => v.IsActive, true).SetProperty(v => v.SalePrice, 50000));
+            }
+            foreach (var url in new[] { "/", "/products", "/products/elden-ring" })
+            {
+                Assert.Contains("class=\"game-case pf-ps\"", await client.GetStringAsync(url));
+            }
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Products
+                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.ShowCaseFrame, false));
+            }
+            var bare = await client.GetStringAsync("/products/elden-ring");
+            Assert.DoesNotContain("data-game-case", bare.Replace("[data-game-case]", ""));
+            Assert.Contains("/uploads/products/", bare);
+
             igdb.Offline = true;
             Assert.Contains("IGDB에 연결하지 못했습니다", await client.GetStringAsync(Page));
         }

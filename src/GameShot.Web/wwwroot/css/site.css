@@ -771,3 +771,93 @@ h1, h2, h3, .h1, .h2, .h3, .h4, .h5, .h6 {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* ---------- 게임 케이스 틀 (표지를 패키지처럼) ---------- */
+/* 크기는 모두 틀 너비(cqw)에 맞춰 늘고 준다. 원근은 바깥, 입체는 안쪽 상자가 맡는다 */
+.game-case {
+  --case: var(--pf-etc);
+  width: 100%;
+  margin-inline: auto;
+  container-type: inline-size;
+  perspective: 1100px;
+  background: none;
+}
+
+.game-case.pf-ps { --case: var(--pf-ps); }
+.game-case.pf-nin { --case: var(--pf-nin); }
+.game-case.pf-xbox { --case: var(--pf-xbox); }
+
+.game-case-box {
+  position: relative;
+  width: 84cqw;
+  margin: 0 4cqw 0 12cqw;
+  transform-style: preserve-3d;
+  transform: rotateY(20deg);
+  transition: transform .3s ease;
+}
+
+/* 왼쪽 옆면 */
+.game-case-box::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 17cqw;
+  transform-origin: left;
+  transform: rotateY(90deg);
+  background: linear-gradient(90deg, rgba(0, 0, 0, .3), rgba(0, 0, 0, .55)), var(--case);
+  border-radius: 0 1cqw 1cqw 0;
+}
+
+.game-case-front {
+  position: relative;
+  padding: 0 1.6cqw 1.6cqw;
+  background: linear-gradient(120deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 45%), var(--case);
+  border-radius: 1cqw 2.4cqw 2.4cqw 1cqw;
+  box-shadow: 0 5cqw 9cqw rgba(15, 23, 42, .3), inset 0 0 0 .4cqw rgba(255, 255, 255, .25);
+  overflow: hidden;
+}
+
+.game-case-band {
+  height: 11cqw;
+  display: flex;
+  align-items: center;
+  padding-inline: 3cqw;
+  color: #fff;
+  font-size: 6.4cqw;
+  font-weight: 800;
+  letter-spacing: .02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.game-case .game-case-front img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: .6cqw;
+  transform: none;
+}
+
+/* 비닐에 비치는 빛 */
+.game-case-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, rgba(255, 255, 255, .22) 0 12%, rgba(255, 255, 255, 0) 32%);
+  pointer-events: none;
+}
+
+.product-thumb .game-case { width: 88%; height: 100%; display: grid; align-items: center; }
+/* 배지가 띠의 플랫폼 이름을 가리지 않게 아래로 */
+.product-thumb:has(.game-case) .product-badges { top: auto; bottom: .6rem; max-width: calc(100% - 1.2rem); }
+.product-card:hover .game-case-box { transform: rotateY(8deg) scale(1.02); }
+.gs-hero-case { max-width: 17rem; margin-inline: auto; }
+.detail-case { display: grid; place-items: center; padding: 1.5rem 1rem 2rem; }
+.detail-case .game-case { max-width: 22rem; }
+.admin-case { max-width: 190px; margin-inline: auto; padding-block: .5rem 1rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .game-case-box { transition: none; }
+}

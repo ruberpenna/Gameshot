@@ -36,10 +36,17 @@ public static class IgdbCatalog
     /// <summary>등록된 한국어 제목. 없으면 null</summary>
     public static string? KoreanTitle(IgdbGame game) =>
         game.GameLocalizations
-            .Where(l => l.Region is { } r && (Has(r.Name, "korea") || Has(r.Identifier, "kr")))
+            .Where(IsKorean)
             .Select(l => l.Name)
             .Concat(game.AlternativeNames.Where(a => Has(a.Comment, "korean")).Select(a => a.Name))
             .FirstOrDefault(HasHangul)?.Trim();
+
+    /// <summary>표지 후보. 한국판이 있으면 먼저, 없거나 받지 못하면 기본 표지</summary>
+    public static IEnumerable<string> CoverImageIds(IgdbGame game) =>
+        game.GameLocalizations.Where(IsKorean).Select(l => l.Cover?.ImageId)
+            .Append(game.Cover?.ImageId)
+            .OfType<string>()
+            .Distinct();
 
     public static string? Publisher(IgdbGame game) =>
         (game.InvolvedCompanies.FirstOrDefault(c => c.Publisher) ?? game.InvolvedCompanies.FirstOrDefault(c => c.Developer))
@@ -55,6 +62,9 @@ public static class IgdbCatalog
             .FirstOrDefault();
 
     public static bool HasHangul(string? s) => s is not null && s.Any(c => c is >= '가' and <= '힣');
+
+    private static bool IsKorean(IgdbLocalization l) =>
+        l.Region is { } r && (Has(r.Name, "korea") || Has(r.Identifier, "kr"));
 
     private static bool Has(string? s, string part) => s?.Contains(part, StringComparison.OrdinalIgnoreCase) == true;
 }

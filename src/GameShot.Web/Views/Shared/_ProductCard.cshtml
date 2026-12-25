@@ -8,7 +8,11 @@
     <div class="product-card card h-100 position-relative">
         <a class="text-decoration-none text-body" asp-controller="Products" asp-action="Details" asp-route-slug="@card.Slug">
             <div class="product-thumb">
-                @if (card.ThumbnailPath is not null)
+                @if (card is { ThumbnailPath: not null, ShowCaseFrame: true })
+                {
+                    <partial name="_GameCase" model="new GameCaseModel(card.ThumbnailPath, card.Title, card.CasePlatform, Lazy: true)" />
+                }
+                else if (card.ThumbnailPath is not null)
                 {
                     <img src="@card.ThumbnailPath" alt="@card.Title" loading="lazy" />
                 }

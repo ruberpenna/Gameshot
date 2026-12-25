@@ -56,7 +56,14 @@
         {
             <div class="col-md-5 text-center d-none d-md-block">
                 <a asp-controller="Products" asp-action="Details" asp-route-slug="@featured.Slug">
-                    <img class="gs-hero-cover" src="@featured.ThumbnailPath" alt="@featured.Title" />
+                    @if (featured.ShowCaseFrame)
+                    {
+                        <div class="gs-hero-case"><partial name="_GameCase" model="new GameCaseModel(featured.ThumbnailPath, featured.Title, featured.CasePlatform)" /></div>
+                    }
+                    else
+                    {
+                        <img class="gs-hero-cover" src="@featured.ThumbnailPath" alt="@featured.Title" />
+                    }
                 </a>
             </div>
         }

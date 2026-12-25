@@ -65,7 +65,7 @@ public partial class IgdbClient(HttpClient http, IOptions<IgdbOptions> options, 
         "fields name,slug,summary,platforms,genres,cover.image_id,screenshots.image_id," +
         "involved_companies.publisher,involved_companies.developer,involved_companies.company.name," +
         "release_dates.platform,release_dates.date,release_dates.date_format,release_dates.human,release_dates.release_region.region," +
-        "game_localizations.name,game_localizations.region.name,game_localizations.region.identifier," +
+        "game_localizations.name,game_localizations.cover.image_id,game_localizations.region.name,game_localizations.region.identifier," +
         "alternative_names.name,alternative_names.comment;";
 
     // 에디션·DLC·모드를 빼고 본편(번들·독립 확장·리메이크·리마스터·확장판·이식 포함)만. 42는 성인물 테마

@@ -30,7 +30,7 @@ public record IgdbReleaseDate(int? Platform, long? Date, int? DateFormat, string
 
 public record IgdbReleaseRegion(string? Region);
 
-public record IgdbLocalization(string? Name, IgdbRegion? Region);
+public record IgdbLocalization(string? Name, IgdbRegion? Region, IgdbImage? Cover = null);
 
 public record IgdbRegion(string? Name, string? Identifier);
 

@@ -71,7 +71,10 @@
             <div class="col-md-4">
                 <label class="form-label" for="thumbnail">대표 이미지</label>
                 <div class="mb-2 text-center bg-body-tertiary rounded p-2">
-                    <img id="thumbPreview" src="@(Model.ThumbnailPath ?? "")" alt="" class="img-fluid @(Model.ThumbnailPath is null ? "d-none" : "")" style="max-height: 260px" />
+                    <img id="thumbPreview" src="@(Model.ThumbnailPath ?? "")" alt="" class="img-fluid @(Model.ThumbnailPath is null || Model.Form.ShowCaseFrame ? "d-none" : "")" style="max-height: 260px" />
+                    <div id="thumbCase" class="admin-case @(Model.ThumbnailPath is null || !Model.Form.ShowCaseFrame ? "d-none" : "")">
+                        <partial name="_GameCase" model="new GameCaseModel(Model.ThumbnailPath ?? string.Empty, string.Empty, Model.Variants.FirstOrDefault()?.Platform.Name)" />
+                    </div>
                     @if (Model.ThumbnailPath is null)
                     {
                         <div id="thumbEmpty" class="small text-muted py-5">이미지 없음</div>
@@ -79,6 +82,11 @@
                 </div>
                 <input type="file" name="thumbnail" id="thumbnail" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
                 <div class="form-text">jpg·png·webp, 5MB 이하. 새로 올리면 기존 이미지를 바꿉니다.</div>
+                <div class="form-check form-switch mt-2">
+                    <input asp-for="Form.ShowCaseFrame" class="form-check-input" role="switch" />
+                    <label asp-for="Form.ShowCaseFrame" class="form-check-label"></label>
+                </div>
+                <div class="form-text">평평한 표지 그림일 때 켭니다. 이미 패키지 사진이면 끄세요.</div>
             </div>
         </div>
     </div>
@@ -184,14 +192,23 @@
 
 @section Scripts {
     <script>
-        // 고른 이미지를 저장 전에 미리 보기
+        // 고른 이미지와 케이스 틀을 저장 전에 미리 보기
+        const plain = document.getElementById('thumbPreview');
+        const framed = document.getElementById('thumbCase');
+        const frame = document.getElementById('Form_ShowCaseFrame');
+        function showThumb() {
+            const hasImage = !!plain.getAttribute('src');
+            plain.classList.toggle('d-none', !hasImage || frame.checked);
+            framed.classList.toggle('d-none', !hasImage || !frame.checked);
+        }
         document.getElementById('thumbnail').addEventListener('change', e => {
             const file = e.target.files[0];
             if (!file) return;
-            const img = document.getElementById('thumbPreview');
-            img.src = URL.createObjectURL(file);
-            img.classList.remove('d-none');
+            plain.src = framed.querySelector('img').src = URL.createObjectURL(file);
+            frame.checked = false; // 직접 올리는 것은 패키지 사진일 때가 많다. 표지 그림이면 다시 켠다
             document.getElementById('thumbEmpty')?.remove();
+            showThumb();
         });
+        frame.addEventListener('change', showThumb);
     </script>
 }

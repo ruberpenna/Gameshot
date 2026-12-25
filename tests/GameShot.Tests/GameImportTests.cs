@@ -59,6 +59,7 @@ public sealed class GameImportTests : IAsyncLifetime
         Assert.False(p.IsPublished);
         Assert.Equal(EldenRing, p.IgdbId);
         Assert.NotNull(p.ThumbnailPath);
+        Assert.True(p.ShowCaseFrame);
         Assert.Equal(GameImportService.MaxScreenshots, p.Images.Count);
         Assert.Equal(["PS4-ELDEN-RING-NEW", "PS5-ELDEN-RING-NEW"], p.Variants.Select(v => v.Sku).Order());
         Assert.All(p.Variants, v => Assert.Equal((false, 0, 0), (v.IsActive, v.SalePrice, v.Stock)));
@@ -70,6 +71,19 @@ public sealed class GameImportTests : IAsyncLifetime
         Assert.False((await admin.UpdateVariantAsync(p.Variants.First().Id, form)).Success);
         form.ListPrice = form.SalePrice = 50000;
         Assert.True((await admin.UpdateVariantAsync(p.Variants.First().Id, form)).Success);
+    }
+
+    [Fact]
+    public async Task 한국판_표지가_있으면_먼저_쓴다()
+    {
+        _igdb.Games = """[{"id":8,"name":"Zelda","slug":"zelda","platforms":[130],"cover":{"id":1,"image_id":"cobase"},"game_localizations":[{"id":1,"region":{"id":3,"name":"Japan"},"cover":{"id":2,"image_id":"cojp"}},{"id":2,"region":{"id":2,"name":"Korea"},"cover":{"id":3,"image_id":"cokr"}}]}]""";
+
+        Assert.Contains("/cokr.jpg", Assert.Single(await _import.SearchAsync("zelda", null)).CoverUrl);
+        Assert.True((await _import.ImportAsync(8, [_switch], false)).Success);
+
+        Assert.Equal(1, _igdb.Count("/cokr.jpg"));
+        Assert.Equal(0, _igdb.Count("/cobase.jpg"));
+        Assert.Equal(0, _igdb.Count("/cojp.jpg"));
     }
 
     [Fact]
