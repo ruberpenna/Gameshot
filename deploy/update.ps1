@@ -1,5 +1,5 @@
 ﻿<#
-  GameShot 배포(업데이트). 관리자 PowerShell에서 실행한다.
+  GameShot 배포(업데이트). deploy\allow-deploy.ps1을 한 번 실행해 두었으면 일반 창에서, 아니면 관리자 창에서 실행한다.
 
   1) 테스트  2) Release로 발행(staging)  3) 서비스 멈춤  4) app 폴더 교체  5) 서비스 시작  6) /healthz 확인
   data 폴더(설정·키·업로드·로그)는 건드리지 않는다. DB 마이그레이션은 앱이 시작하면서 적용한다.
@@ -22,10 +22,20 @@ $repo = Resolve-Path (Join-Path $PSScriptRoot '..')
 $appDir = Join-Path $Root 'app'
 $staging = Join-Path $Root 'staging'
 
+# 관리자이거나, allow-deploy.ps1로 이 사용자에게 서비스 시작(0x10)·중지(0x20) 권한이 있는지
+function Test-ServiceControl {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    if (([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { return $true }
+    $sddl = ((sc.exe sdshow $ServiceName) -join '').Trim()
+    if ($LASTEXITCODE -ne 0) { return $false }
+    $acl = (New-Object Security.AccessControl.RawSecurityDescriptor $sddl).DiscretionaryAcl
+    return [bool]($acl | Where-Object {
+        $_.AceType -eq 'AccessAllowed' -and $_.SecurityIdentifier -eq $identity.User -and ($_.AccessMask -band 0x30) -eq 0x30 })
+}
+
 $service = Get-Service $ServiceName -ErrorAction SilentlyContinue
-if ($service -and -not $NoService -and
-    -not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    throw '서비스를 멈추고 다시 켜야 해서 관리자 PowerShell에서 실행해야 합니다.'
+if ($service -and -not $NoService -and -not (Test-ServiceControl)) {
+    throw '서비스를 멈추고 다시 켤 권한이 없습니다. 관리자 PowerShell에서 실행하거나, 관리자 창에서 deploy\allow-deploy.ps1을 한 번 실행하세요.'
 }
 
 if (-not $SkipTests) {

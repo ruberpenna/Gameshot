@@ -57,8 +57,9 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 ```
 
 - 앱 `G:\gameshot_app\app`, 데이터 `G:\gameshot_app\data` (config.json, keys, uploads, mail, logs)
-- 업데이트: `git pull` 후 **관리자 PowerShell**에서 `deploy\update.ps1` (테스트→발행→재시작→/healthz 확인)
-- 서비스 등록·방화벽·재시작은 관리자 권한이 필요하다. Claude 세션에는 관리자 권한이 없으니 사용자에게 명령을 안내한다.
+- 업데이트: `git pull` 후 `deploy\update.ps1` (테스트→발행→재시작→/healthz 확인). 관리자 창에서 `deploy\allow-deploy.ps1`을
+  한 번 실행해 두었으면 일반 창과 Claude 세션에서도 된다(안 했으면 권한 오류로 멈춘다). **배포는 사용자가 요청할 때만 한다.**
+- 서비스 등록·방화벽·예약 작업은 관리자 권한이 필요하다. Claude 세션에는 관리자 권한이 없으니 사용자에게 명령을 안내한다.
 - 운영과 개발이 **같은 GameShot DB**를 쓴다. 운영 DB 마이그레이션은 앱 시작 때 자동(`Database:MigrateOnStartup`).
 - 자세한 내용은 `deploy/README.md`.
 
@@ -125,7 +126,7 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 
 우선순위 순.
 
-1. **게임 가져오기 마무리**: 관리자 창에서 `deploy\update.ps1`로 배포하고 운영 화면에서 한 개 가져와 본다.
+1. **게임 가져오기 마무리**: `deploy\update.ps1`로 배포하고 운영 화면에서 한 개 가져와 본다.
    검색·한국어 제목·발매일·장르·표지와 Switch 2 번호(508)는 실제 IGDB 응답으로 확인했다. 한국어 제목은 유명한 게임 위주로만
    있어서, 한글로 안 나오면 영문으로 검색한다. 영어 소개 글을 한국어로 바꾸는 것은 아직 손으로 한다.
 2. **백업 복원 연습**: 실제 SQL Server에 한 번 복원해 보기

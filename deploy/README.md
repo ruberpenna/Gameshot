@@ -39,9 +39,17 @@ powershell -ExecutionPolicy Bypass -File deploy\install-service.ps1
 
 ```
 git pull
-# 관리자 PowerShell에서
 powershell -ExecutionPolicy Bypass -File deploy\update.ps1
 ```
+
+일반 창에서 배포하려면 관리자 PowerShell에서 아래를 한 번만 실행해 둔다. 하지 않았으면 배포도 관리자 창에서 한다.
+
+```
+powershell -ExecutionPolicy Bypass -File deploy\allow-deploy.ps1
+```
+
+이 사용자에게 서비스 `gameshot`의 시작·중지 권한만 주고, `G:\gameshot_app`은 이 사용자·SYSTEM·관리자만 고칠 수 있게 한다.
+`-Preview`로 미리 볼 수 있고 `-Undo`로 되돌린다. `install-service.ps1`로 서비스를 새로 만들면 다시 실행한다.
 
 테스트 → 발행 → 서비스 멈춤 → 앱 교체 → 서비스 시작 → `/healthz` 확인 순서로 진행한다.
 DB 마이그레이션은 앱이 시작하면서 적용한다(`Database:MigrateOnStartup`).
