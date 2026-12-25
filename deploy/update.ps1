@@ -48,8 +48,6 @@ Write-Host '발행 중...' -ForegroundColor Cyan
 if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
 & $dotnet publish (Join-Path $repo 'src\GameShot.Web\GameShot.Web.csproj') -c Release -o $staging --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw '발행에 실패했습니다.' }
-# 업로드 이미지는 data\uploads에서 제공하므로 앱 폴더에 넣지 않는다
-Remove-Item (Join-Path $staging 'wwwroot\uploads') -Recurse -Force -ErrorAction SilentlyContinue
 
 if ($service -and -not $NoService) {
     Write-Host "서비스 $ServiceName 멈추는 중..." -ForegroundColor Cyan

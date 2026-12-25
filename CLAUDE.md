@@ -34,7 +34,7 @@ deploy/               운영 배포 스크립트와 README
 
 ```bash
 dotnet build
-dotnet test                                                   # 164개, 실제 DB를 건드리지 않음
+dotnet test                                                   # 165개, 실제 DB를 건드리지 않음
 dotnet run --project src/GameShot.Web --launch-profile http   # http://localhost:5120
 dotnet ef migrations add 이름 --project src/GameShot.Web --output-dir Data/Migrations
 dotnet ef database update --project src/GameShot.Web
@@ -102,6 +102,11 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
   대표 이미지는 바꿔도 예전 파일을 지우지 않는다. 지난 주문(`OrderItem.ThumbnailPath`)이 그 파일을 보여 준다.
 - **업로드 한도**: 파일 하나는 `Program.cs`의 `FormOptions`(6MB), 요청 전체는 `ProductsController`의 `RequestSizeLimit`(60MB)로 정한다.
   운영 접속 경로(Cloudflare 한도 100MB, 프록시)는 58MB까지 통과하는 것을 확인했다(2026-12-25).
+- **업로드 폴더는 앱 파일이 아니다**: 개발 PC의 `wwwroot/uploads`가 발행본의 정적 파일 목록(`*.staticwebassets.endpoints.json`)에
+  들어가면 `MapStaticAssets`가 먼저 응답하는데, 운영 앱 폴더에는 그 파일이 없어서 오류도 기록도 없이 **빈 200**이 나간다. 그래서 csproj의
+  `Content Remove`로 뺐다. 이미지가 나오는지는 파일이 있는지만 보지 말고 실제로 받은 크기로 확인한다.
+- **바깥 주소의 캐시**: 이미지·css·js는 앱 앞단(프록시·Cloudflare)이 매일 00:30까지 저장해 둔다. 같은 주소의 내용을 고치면 그때까지
+  예전 것이 보일 수 있다(업로드 이미지는 올릴 때마다 새 이름이라 괜찮다).
 - **새 마이그레이션과 공용 DB**: 운영과 DB가 같아서, 열을 추가한 코드는 운영에 배포(또는 `database update`)하기 전까지
   개발 서버에서 "열 이름이 잘못되었습니다" 오류가 난다. 반대로 열을 지우는 마이그레이션은 먼저 적용하면 운영이 깨진다.
 - **이 PC는 수·토 03:22에 재부팅된다** (사용자가 스케줄러로 예약). 이때 2~3분 끊기는 것은 정상이다.
@@ -128,6 +133,7 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 | 게임 가져오기 (IGDB 검색·발매 예정·최근 90일 → 비공개 상품) | 완료, 운영 반영됨 (2026-12-25) |
 | 게임 케이스 틀·한국판 표지 | 완료, 운영 반영됨 (2026-12-25) |
 | 상세 이미지 관리 (여러 장 추가·삭제·순서 바꾸기) | 완료, 운영 반영됨 (2026-12-25) |
+| 개발 PC에서 올린 이미지가 운영에서 비어 나오던 문제 | 고침, 운영 배포 전 |
 | UI 개편 (모던 게임 스토어 디자인, 모바일 대응) | 완료, 운영 반영됨 |
 
 결제는 실제 PG를 붙이지 않고 가상 결제로 둔다(사용자 결정).

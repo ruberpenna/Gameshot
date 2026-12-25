@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <None Update="app.db" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <!-- 업로드 이미지는 앱 파일이 아니라 Program.cs가 업로드 폴더에서 따로 제공한다. 앱 파일 목록에 들어가면 배포한 뒤 빈 그림으로 나온다 -->
+    <Content Remove="wwwroot\uploads\**" />
   </ItemGroup>
 
   <ItemGroup>

@@ -41,6 +41,10 @@ public sealed class DetailImagePagesTests : IClassFixture<GameShotFactory>, IDis
         var before = await ImagesAsync("detail-a");
         Assert.Equal([2, 1], before.Select(i => FileOf(i)[^1]));
         Assert.Equal(before.Select(i => $"{i.Id}"), Tiles(html));
+        foreach (var image in before)
+        {
+            Assert.Equal(FileOf(image), await client.GetByteArrayAsync(image.Path)); // 쇼핑몰에서 실제로 받아진다
+        }
 
         // 수정: 첫 이미지를 지우고, 새 이미지를 남은 것보다 앞에 둔다
         var saved = await client.SubmitMultipartAsync(url,
@@ -114,6 +118,15 @@ public sealed class DetailImagePagesTests : IClassFixture<GameShotFactory>, IDis
         Assert.Contains("이미 다른 상품이 쓰고 있습니다", html);
         Assert.Contains("올릴 이미지 파일은 다시 골라 주세요.", html);
         Assert.Empty(_uploads.GetFiles("*.png", SearchOption.AllDirectories));
+    }
+
+    /// <summary>목록에 있으면 그쪽이 먼저 응답하는데, 운영 앱 폴더에는 업로드 파일이 없어서 빈 그림이 된다</summary>
+    [Fact]
+    public void 개발_PC의_업로드_이미지는_앱_파일_목록에_들어가지_않는다()
+    {
+        var list = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "GameShot.Web.staticwebassets.endpoints.json"));
+        Assert.Contains("\"js/admin-product.js\"", list);
+        Assert.DoesNotContain("\"uploads/", list);
     }
 
     private static List<(string, string)> Form(string slug, string title = "게임") =>
