@@ -195,4 +195,19 @@ public sealed class GameImportTests : IAsyncLifetime
         public Task<ImageSaveResult> SaveProductImageAsync(Stream content, string fileName, CancellationToken ct = default) =>
             Task.FromResult(ImageSaveResult.Ok($"/uploads/{++_count}.jpg"));
     }
+
+    [Theory]
+    [InlineData("[9,31]", "어드벤처")]      // 젤다의 전설 꿈꾸는 섬
+    [InlineData("[5,10,31]", "슈팅")]       // GTA
+    [InlineData("[10,13,14]", "레이싱")]    // 그란 투리스모 7
+    [InlineData("[13,14]", "스포츠")]
+    [InlineData("[9,33]", "퍼즐")]          // 테트리스 99
+    [InlineData("[13]", null)]
+    public void 장르가_여러_개면_쇼핑몰_분류에_맞는_것을_고른다(string genres, string? expected)
+    {
+        var game = System.Text.Json.JsonSerializer.Deserialize<IgdbGame>(
+            $$"""{"id":1,"name":"x","genres":{{genres}}}""",
+            new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower })!;
+        Assert.Equal(expected, IgdbCatalog.GenreName(game));
+    }
 }

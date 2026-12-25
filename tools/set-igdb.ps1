@@ -2,7 +2,7 @@
   IGDB(게임 정보 가져오기) 접속 키를 user-secrets(개발)와 운영 설정(config.json)에 넣는다. 관리자 권한 필요 없음.
 
   키는 https://dev.twitch.tv/console/apps/create 에서 앱을 등록하면 받는다.
-  (Twitch 계정에 2단계 인증 필요, 리디렉션 URL은 http://localhost, 클라이언트 유형은 기밀)
+  (Twitch 계정에 2단계 인증 필요, 리디렉션 URL은 https://localhost, 클라이언트 유형은 기밀)
   저장하기 전에 IGDB에 실제로 접속해 확인하고, 키는 화면에 출력하지 않는다.
 
   실행: powershell -ExecutionPolicy Bypass -File G:\gameshot\tools\set-igdb.ps1

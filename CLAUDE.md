@@ -34,7 +34,7 @@ deploy/               운영 배포 스크립트와 README
 
 ```bash
 dotnet build
-dotnet test                                                   # 144개, 실제 DB를 건드리지 않음
+dotnet test                                                   # 150개, 실제 DB를 건드리지 않음
 dotnet run --project src/GameShot.Web --launch-profile http   # http://localhost:5120
 dotnet ef migrations add 이름 --project src/GameShot.Web --output-dir Data/Migrations
 dotnet ef database update --project src/GameShot.Web
@@ -116,7 +116,7 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 | 배포 (Windows 서비스 :9876, 도메인 연결) | 완료 |
 | DB 장애에 버티기 (점검 화면, 자동 재시도·복구) | 완료, 운영 반영됨 |
 | 자동 백업 (DB+운영 데이터, 매일 04:45, 복원 명령) | 완료, 운영 반영됨 (2026-12-23 예약 작업 등록) |
-| 게임 가져오기 (IGDB 검색·발매 예정·최근 90일 → 비공개 상품) | 코드 완료, IGDB 키 입력과 배포 필요 |
+| 게임 가져오기 (IGDB 검색·발매 예정·최근 90일 → 비공개 상품) | 코드 완료, 키 입력됨(2026-12-25), 운영 배포 필요 |
 | UI 개편 (모던 게임 스토어 디자인, 모바일 대응) | 완료, 운영 반영됨 |
 
 결제는 실제 PG를 붙이지 않고 가상 결제로 둔다(사용자 결정).
@@ -125,8 +125,9 @@ Cloudflare(Flexible) → Nginx Proxy Manager 192.168.0.33 → 이 PC(192.168.0.2
 
 우선순위 순.
 
-1. **게임 가져오기 마무리**: `tools\set-igdb.ps1`로 키 입력 후 배포. 실제 IGDB 응답으로 검색·한국어 제목·발매일을 확인한다
-   (지금까지는 가짜 응답으로만 확인, 특히 Switch 2의 IGDB 번호 508). 영어 소개 글을 한국어로 바꾸는 것은 아직 손으로 한다.
+1. **게임 가져오기 마무리**: 관리자 창에서 `deploy\update.ps1`로 배포하고 운영 화면에서 한 개 가져와 본다.
+   검색·한국어 제목·발매일·장르·표지와 Switch 2 번호(508)는 실제 IGDB 응답으로 확인했다. 한국어 제목은 유명한 게임 위주로만
+   있어서, 한글로 안 나오면 영문으로 검색한다. 영어 소개 글을 한국어로 바꾸는 것은 아직 손으로 한다.
 2. **백업 복원 연습**: 실제 SQL Server에 한 번 복원해 보기
    (`deploy/README.md`의 "복원 연습"). 지금까지 실제 자료의 복원은 SQLite로만 확인했다.
 3. **운영·개발 DB 분리**: 지금은 같은 DB라 개발 중 테스트 데이터가 운영에 보인다. DB 서버에서 `GameShot_Prod`와

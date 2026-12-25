@@ -49,7 +49,7 @@ DB 마이그레이션은 앱이 시작하면서 적용한다(`Database:MigrateOn
 ## 게임 가져오기(IGDB) 키
 
 관리자 화면 "상품 > 게임 가져오기"에 필요하다. [Twitch 개발자 콘솔](https://dev.twitch.tv/console/apps/create)에서 앱을 등록해
-(2단계 인증 필요, 리디렉션 URL `http://localhost`, 클라이언트 유형 기밀) 받은 키를 넣는다.
+(2단계 인증 필요, 리디렉션 URL `https://localhost`, 클라이언트 유형 기밀) 받은 키를 넣는다.
 
 ```
 powershell -ExecutionPolicy Bypass -File tools\set-igdb.ps1
